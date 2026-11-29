@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,8 @@ afterEach(async () => {
 })
 
 async function createTemporaryDirectory(): Promise<string> {
-  temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'relay-local-game-'))
+  // realpath : sur Windows, le dossier temporaire peut avoir un nom court (RUNNER~1) que le code de l'app résout en nom long.
+  temporaryDirectory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'relay-local-game-')))
   return temporaryDirectory
 }
 
