@@ -50,3 +50,14 @@ export function formatBytes(bytes: number): string {
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count > 1 ? pluralForm : singular}`
 }
+
+/** Temps de jeu lisible : « Moins d’1 min », « 45 min », « 3 h 05 », « 128 h » (les minutes disparaissent au-delà de 100 h). */
+export function formatPlayTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '0 min'
+  if (seconds < 60) return 'Moins d’1 min'
+  const totalMinutes = Math.floor(seconds / 60)
+  if (totalMinutes < 60) return `${totalMinutes} min`
+  const hours = Math.floor(totalMinutes / 60)
+  if (hours >= 100) return `${hours} h`
+  return `${hours} h ${String(totalMinutes % 60).padStart(2, '0')}`
+}

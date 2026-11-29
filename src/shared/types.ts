@@ -1,3 +1,5 @@
+import type { VersionChange } from './version'
+
 export type PlatformId =
   | 'steam'
   | 'epic'
@@ -7,17 +9,22 @@ export type PlatformId =
   | 'gog'
   | 'battlenet'
   | 'riot'
+  | 'rockstar'
   | 'local'
 
 export type ArtworkKind = 'cover' | 'hero' | 'icon'
 export type CustomArtworkKind = 'cover' | 'hero'
-export type ArtworkPlatform = 'steam' | 'epic' | 'riot' | 'local'
+export type ArtworkPlatform = 'steam' | 'epic' | 'riot' | 'xbox' | 'rockstar' | 'local'
 export type LibraryFilter = 'all' | 'recent' | 'installed' | 'not-installed' | 'favorites' | 'hidden'
 export type ViewMode = 'grid' | 'list'
-export type SortMode = 'lastPlayed' | 'title' | 'added' | 'playCount'
+export type SortMode = 'lastPlayed' | 'title' | 'added' | 'playCount' | 'playTime'
 export type Density = 'compact' | 'comfortable' | 'spacious'
 /** system : suit la préférence de Windows « réduire les animations ». */
 export type MotionMode = 'system' | 'full' | 'reduced'
+/** Couleur d'accentuation de l'interface. */
+export type AccentColor = 'violet' | 'cyan' | 'green' | 'rose' | 'orange'
+/** Ce que fait Relay une fois qu'un jeu est lancé. */
+export type AfterLaunch = 'nothing' | 'minimize' | 'close'
 
 export interface GameRecord {
   id: string
@@ -37,10 +44,24 @@ export interface GameRecord {
   publisher: string | null
   hidden: boolean
   launchCount: number
+  /** Temps de jeu cumulé en secondes (sessions terminées et en cours, au dernier point de passage). */
+  playTimeSeconds: number
 }
 
 export interface RecentGame extends GameRecord {
   launchedAt: string
+}
+
+/** Jeu en cours d'exécution, détecté par le suivi des processus. */
+export interface RunningGame {
+  gameId: string
+  /** Date ISO de début de la session. */
+  startedAt: string
+}
+
+/** launched : lancement transmis au launcher · already-running : le jeu tourne déjà ou vient d'être lancé, rien n'a été retransmis. */
+export interface LaunchResult {
+  status: 'launched' | 'already-running'
 }
 
 export interface PlatformStatus {
@@ -111,15 +132,52 @@ export interface AppSettings {
   launchAtStartup: boolean
   density: Density
   motion: MotionMode
+  accent: AccentColor
+  ambientBackground: boolean
+  platformBadges: boolean
+  homeHero: boolean
+  homeFavorites: boolean
+  homeMostPlayed: boolean
+  homeRecentlyAdded: boolean
+  startMinimized: boolean
+  afterLaunch: AfterLaunch
+  syncOnStartup: boolean
+  autoCheckUpdates: boolean
+  includePrereleases: boolean
+  /** Animation de démarrage (splash). Stockée dans un petit fichier JSON, lue avant l'ouverture de la base. */
+  splashAnimation: boolean
   steamId: string
   hasSteamApiKey: boolean
   hasIgdbCredentials: boolean
   hasSteamGridDbKey: boolean
   hasDeepLKey: boolean
   cacheDirectory: string
+  /** Dossier où Relay stocke sa base et ses préférences (lecture seule). */
+  dataDirectory: string
 }
 
-export type UpdatableSettings = Pick<AppSettings, 'viewMode' | 'cardSize' | 'sortMode' | 'launchAtStartup' | 'density' | 'motion'>
+export type UpdatableSettings = Pick<
+  AppSettings,
+  | 'viewMode'
+  | 'cardSize'
+  | 'sortMode'
+  | 'launchAtStartup'
+  | 'density'
+  | 'motion'
+  | 'accent'
+  | 'ambientBackground'
+  | 'platformBadges'
+  | 'homeHero'
+  | 'homeFavorites'
+  | 'homeMostPlayed'
+  | 'homeRecentlyAdded'
+  | 'startMinimized'
+  | 'afterLaunch'
+  | 'syncOnStartup'
+  | 'autoCheckUpdates'
+  | 'includePrereleases'
+  | 'splashAnimation'
+>
 
 export interface LocalImportResult {
   /** Jeux importés (nouveaux ou déjà présents). */
@@ -130,7 +188,8 @@ export interface LocalImportResult {
   errors: string[]
 }
 
-export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'downloading' | 'downloaded' | 'up-to-date' | 'error'
+/** verifying : téléchargement terminé, vérification de l'intégrité du fichier avant « downloaded ». */
+export type UpdateStatus = 'disabled' | 'idle' | 'checking' | 'downloading' | 'verifying' | 'downloaded' | 'up-to-date' | 'error'
 
 export interface UpdateState {
   /** disabled : application non installée (mode développement), aucune mise à jour automatique. */
@@ -140,10 +199,42 @@ export interface UpdateState {
   version: string | null
   /** Progression du téléchargement, de 0 à 100. */
   percent: number
+  /** Octets téléchargés et taille totale (0 tant qu'elle est inconnue). */
+  transferred: number
+  total: number
+  /** Débit instantané en octets par seconde. */
+  bytesPerSecond: number
+  /** Notes de la version publiée (texte brut, tronqué), null si absentes. */
+  releaseNotes: string | null
   error: string | null
   /** Date ISO de la dernière vérification terminée. */
   checkedAt: string | null
 }
+
+/**
+ * Ce que Relay doit présenter à ce démarrage : bienvenue (première utilisation) ou nouveautés (nouvelle version installée).
+ * Calculé une fois au démarrage ; la lecture est idempotente, seul l'acquittement mémorise ce qui a été vu.
+ */
+export interface LaunchContext {
+  currentVersion: string
+  /** Première utilisation : afficher la page de bienvenue. */
+  welcome: boolean
+  /** Nouvelle version installée depuis la dernière présentation. from est null quand la version précédente est inconnue. */
+  whatsNew: { from: string | null; to: string; change: VersionChange } | null
+}
+
+export type LaunchAcknowledgement = 'welcome' | 'whats-new'
+
+/** Liens externes que Relay accepte d'ouvrir dans le navigateur (liste fermée, jamais d'URL libre). */
+export type ExternalLinkId =
+  | 'website'
+  | 'github'
+  | 'releases'
+  | 'issues'
+  | 'egdata'
+  | 'igdb'
+  | 'steamgriddb'
+  | 'deepl'
 
 export interface RelayApi {
   library: {
@@ -157,12 +248,14 @@ export interface RelayApi {
     removeLocalGame: (gameId: string) => Promise<boolean>
     onSyncProgress: (listener: (progress: SyncProgress) => void) => () => void
     toggleFavorite: (gameId: string) => Promise<GameRecord>
-    launch: (gameId: string) => Promise<void>
+    launch: (gameId: string) => Promise<LaunchResult>
     setHidden: (gameId: string, hidden: boolean) => Promise<GameRecord>
     rename: (gameId: string, title: string | null) => Promise<GameRecord>
     openFolder: (gameId: string) => Promise<void>
     uninstall: (gameId: string) => Promise<void>
     openSteamDb: (gameId: string) => Promise<void>
+    /** Enregistre la bibliothèque dans un fichier JSON choisi par l'utilisateur. */
+    exportLibrary: () => Promise<{ saved: boolean; count: number }>
   }
   metadata: {
     get: (gameId: string) => Promise<GameDetails>
@@ -195,6 +288,9 @@ export interface RelayApi {
     clearSteamGridDbKey: () => Promise<AppSettings>
     saveDeepLKey: (apiKey: string) => Promise<AppSettings>
     clearDeepLKey: () => Promise<AppSettings>
+    /** Remet les préférences à leurs valeurs par défaut (bibliothèque, clés API et dossier de cache conservés). */
+    reset: () => Promise<AppSettings>
+    openDataDirectory: () => Promise<void>
   }
   update: {
     getState: () => Promise<UpdateState>
@@ -202,6 +298,19 @@ export interface RelayApi {
     /** Redémarre Relay et installe la mise à jour déjà téléchargée. */
     install: () => Promise<void>
     onState: (listener: (state: UpdateState) => void) => () => void
+  }
+  app: {
+    openLink: (id: ExternalLinkId) => Promise<void>
+    getLaunchContext: () => Promise<LaunchContext>
+    /** Mémorise que la bienvenue ou les nouveautés ont été présentées : elles ne seront plus réaffichées. */
+    acknowledgeLaunch: (kind: LaunchAcknowledgement) => Promise<void>
+    /** Signale que l'interface a rendu ses premières données : le splash peut laisser la place à la fenêtre. */
+    notifyReady: () => void
+  }
+  processes: {
+    getRunning: () => Promise<RunningGame[]>
+    /** Appelé à chaque début ou fin de session de jeu. */
+    onChange: (listener: (running: RunningGame[]) => void) => () => void
   }
   window: {
     minimize: () => void

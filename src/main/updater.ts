@@ -19,6 +19,20 @@ function friendlyError(error: Error): string {
   return 'La recherche de mise à jour a échoué.'
 }
 
+/** Notes GitHub (Markdown/HTML ou liste par version) ramenées à du texte brut court pour l'interface. */
+function normalizeNotes(notes: UpdateInfo['releaseNotes']): string | null {
+  const raw = Array.isArray(notes) ? notes.map((item) => item.note ?? '').join('\n\n') : notes ?? ''
+  const text = raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  if (!text) return null
+  return text.length > 1500 ? `${text.slice(0, 1500).replace(/\s+\S*$/, '')}…` : text
+}
+
 /**
  * Mises à jour automatiques (installeur NSIS + GitHub Releases).
  * Vérifie au démarrage puis toutes les 4 h, télécharge en arrière-plan et installe
@@ -29,13 +43,22 @@ export class UpdateService {
   private state: UpdateState
   private readonly listeners = new Set<Listener>()
   private started = false
+  /** Vérifications automatiques (démarrage puis toutes les 4 h). La recherche manuelle reste toujours possible. */
+  private autoCheck = true
+  private lastProgressAt = 0
+  /** Développement uniquement : RELAY_PREVIEW_UPDATE=download simule une mise à jour pour travailler l'interface. */
+  private readonly preview = !app.isPackaged && process.env.RELAY_PREVIEW_UPDATE === 'download'
 
   constructor() {
     this.state = {
-      status: app.isPackaged ? 'idle' : 'disabled',
+      status: app.isPackaged || this.preview ? 'idle' : 'disabled',
       currentVersion: app.getVersion(),
       version: null,
       percent: 0,
+      transferred: 0,
+      total: 0,
+      bytesPerSecond: 0,
+      releaseNotes: null,
       error: null,
       checkedAt: null,
     }
@@ -50,16 +73,44 @@ export class UpdateService {
       if (this.state.status !== 'downloaded') this.set({ status: 'checking', error: null })
     })
     autoUpdater.on('update-available', (info: UpdateInfo) => {
-      this.set({ status: 'downloading', version: info.version, percent: 0, error: null })
+      const total = (info.files ?? []).reduce((sum, file) => sum + (file.size ?? 0), 0)
+      this.set({
+        status: 'downloading',
+        version: info.version,
+        percent: 0,
+        transferred: 0,
+        total,
+        bytesPerSecond: 0,
+        releaseNotes: normalizeNotes(info.releaseNotes),
+        error: null,
+      })
     })
     autoUpdater.on('update-not-available', () => {
       this.set({ status: 'up-to-date', version: null, percent: 0, checkedAt: new Date().toISOString() })
     })
     autoUpdater.on('download-progress', (progress: ProgressInfo) => {
-      this.set({ status: 'downloading', percent: Math.min(100, Math.round(progress.percent)) })
+      // Au plus ~5 mises à jour par seconde : inutile de redessiner l'interface à chaque paquet réseau.
+      const now = Date.now()
+      const done = progress.percent >= 99.99
+      if (!done && now - this.lastProgressAt < 200) return
+      this.lastProgressAt = now
+      this.set({
+        status: done ? 'verifying' : 'downloading',
+        percent: Math.min(100, Math.round(progress.percent)),
+        transferred: progress.transferred,
+        total: progress.total,
+        bytesPerSecond: progress.bytesPerSecond,
+      })
     })
     autoUpdater.on('update-downloaded', (event: UpdateDownloadedEvent) => {
-      this.set({ status: 'downloaded', version: event.version, percent: 100, error: null, checkedAt: new Date().toISOString() })
+      this.set({
+        status: 'downloaded',
+        version: event.version,
+        percent: 100,
+        bytesPerSecond: 0,
+        error: null,
+        checkedAt: new Date().toISOString(),
+      })
     })
     autoUpdater.on('error', (error: Error) => {
       console.error('Relay — erreur de mise à jour :', error)
@@ -82,13 +133,31 @@ export class UpdateService {
   start(): void {
     if (this.started || this.state.status === 'disabled') return
     this.started = true
-    setTimeout(() => void this.check(), FIRST_CHECK_DELAY_MS).unref()
-    setInterval(() => void this.check(), CHECK_INTERVAL_MS).unref()
+    if (this.preview) {
+      setTimeout(() => void this.check(), 2_000).unref()
+      return
+    }
+    setTimeout(() => void this.scheduledCheck(), FIRST_CHECK_DELAY_MS).unref()
+    setInterval(() => void this.scheduledCheck(), CHECK_INTERVAL_MS).unref()
+  }
+
+  /** Applique les préférences de l'utilisateur (vérification automatique, pré-versions). */
+  configure(options: { autoCheck: boolean; allowPrerelease: boolean }): void {
+    this.autoCheck = options.autoCheck
+    if (this.state.status !== 'disabled') autoUpdater.allowPrerelease = options.allowPrerelease
+  }
+
+  private async scheduledCheck(): Promise<void> {
+    if (this.autoCheck) await this.check()
   }
 
   async check(): Promise<UpdateState> {
-    const busy = this.state.status === 'checking' || this.state.status === 'downloading' || this.state.status === 'downloaded'
+    const busy = ['checking', 'downloading', 'verifying', 'downloaded'].includes(this.state.status)
     if (this.state.status === 'disabled' || busy) return this.state
+    if (this.preview) {
+      this.runPreview()
+      return this.state
+    }
     try {
       await autoUpdater.checkForUpdates()
     } catch {
@@ -99,8 +168,37 @@ export class UpdateService {
 
   install(): void {
     if (this.state.status !== 'downloaded') throw new Error('Aucune mise à jour prête à être installée.')
+    if (this.preview) {
+      console.log('Relay — prévisualisation : redémarrage non effectué.')
+      return
+    }
     // setImmediate laisse partir la réponse IPC avant la fermeture des fenêtres.
     setImmediate(() => autoUpdater.quitAndInstall(true, true))
+  }
+
+  /** Simule recherche, téléchargement (≈ 12 s), vérification puis « prête ». */
+  private runPreview(): void {
+    const total = 118 * 1024 * 1024
+    this.set({ status: 'checking', error: null, percent: 0, transferred: 0, bytesPerSecond: 0 })
+    setTimeout(() => {
+      this.set({
+        status: 'downloading',
+        version: '9.9.9',
+        total,
+        releaseNotes: 'Nouvelle interface de mise à jour.\nCorrections de stabilité.',
+      })
+      let transferred = 0
+      const timer = setInterval(() => {
+        transferred = Math.min(total, transferred + 4.5 * 1024 * 1024)
+        if (transferred >= total) {
+          clearInterval(timer)
+          this.set({ status: 'verifying', percent: 100, transferred, bytesPerSecond: 0 })
+          setTimeout(() => this.set({ status: 'downloaded', checkedAt: new Date().toISOString() }), 1200)
+          return
+        }
+        this.set({ percent: Math.round((transferred / total) * 100), transferred, bytesPerSecond: 9 * 1024 * 1024 })
+      }, 400)
+    }, 1000)
   }
 
   private set(patch: Partial<UpdateState>): void {

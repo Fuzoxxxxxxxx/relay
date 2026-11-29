@@ -22,7 +22,8 @@ import {
 import { Artwork } from './Artwork'
 import { MatchPicker } from './MatchPicker'
 import { MediaGallery } from './MediaGallery'
-import { formatBytes, formatDate, formatRelative } from '../lib/format'
+import { formatBytes, formatDate, formatPlayTime, formatRelative } from '../lib/format'
+import { useNow } from '../lib/useNow'
 import { isLaunchable, platformLogos, toArtworkPlatform } from '../lib/platforms'
 import type { CustomArtworkKind, GameDetails, GameMatch, GameRecord, MatchCandidate } from '../shared/types'
 
@@ -30,6 +31,8 @@ interface GamePageProps {
   game: GameRecord
   version: number
   launching: boolean
+  /** Date ISO de début de la session en cours ; null quand le jeu n'est pas lancé. */
+  runningSince: string | null
   busy: boolean
   onBack: () => void
   onLaunch: () => void
@@ -74,6 +77,7 @@ export function GamePage({
   game,
   version,
   launching,
+  runningSince,
   busy,
   onBack,
   onLaunch,
@@ -104,6 +108,10 @@ export function GamePage({
   const canEditArtwork = toArtworkPlatform(game.platform) !== null
   const canCorrectMatch = canEditArtwork && game.platform !== 'steam'
   const renamed = game.title !== game.originalTitle
+  const isRunning = runningSince !== null && game.installed
+  const now = useNow(30_000, isRunning)
+  const sessionStart = runningSince ? Date.parse(runningSince) : Number.NaN
+  const sessionSeconds = Number.isFinite(sessionStart) ? Math.max(0, Math.floor((now - sessionStart) / 1000)) : 0
 
   useEffect(() => {
     let cancelled = false
@@ -189,7 +197,9 @@ export function GamePage({
     ['État', game.installed ? 'Installé' : 'Non installé'],
     ...(game.installed && game.installPath ? [['Taille sur le disque', sizeLabel] as [string, string]] : []),
     ['Dernier lancement', game.lastPlayedAt ? formatRelative(game.lastPlayedAt) : 'Jamais'],
-    ['Lancements via Relay', String(game.launchCount)],
+    ['Temps de jeu', game.playTimeSeconds > 0 ? formatPlayTime(game.playTimeSeconds) : 'Aucun'],
+    ...(isRunning ? [['Session en cours', formatPlayTime(sessionSeconds)] as [string, string]] : []),
+    ['Lancements', String(game.launchCount)],
     ['Ajouté le', formatDate(game.addedAt)],
   ]
   if (details?.releaseDate) rows.push(['Sortie', details.releaseDate])
@@ -212,6 +222,7 @@ export function GamePage({
             <div className="gp-tags">
               <span className="chip"><img src={platformLogos[game.platform]} alt="" />{game.platformLabel}</span>
               <span className={`chip${game.installed ? ' chip-ok' : ''}`}>{game.installed ? 'Installé' : 'Non installé'}</span>
+              {isRunning && <span className="chip chip-running"><span className="run-dot" aria-hidden="true" />En cours</span>}
               {details?.genres.slice(0, 4).map((genre) => <span key={genre} className="chip chip-soft">{genre}</span>)}
             </div>
             <h1>{game.title}</h1>
@@ -220,9 +231,9 @@ export function GamePage({
             </p>
             <div className="gp-actions">
               {launchable ? (
-                <button className="btn btn-primary btn-lg" disabled={launching} onClick={onLaunch}>
-                  {launching ? <LoaderCircle size={18} className="spin" /> : game.installed ? <Play size={18} fill="currentColor" /> : <Download size={18} />}
-                  {game.installed ? 'Jouer' : `Installer via ${game.platformLabel}`}
+                <button className={`btn btn-primary btn-lg${isRunning ? ' is-running' : ''}`} disabled={launching || isRunning} onClick={onLaunch}>
+                  {launching ? <LoaderCircle size={18} className="spin" /> : isRunning ? <span className="run-dot" aria-hidden="true" /> : game.installed ? <Play size={18} fill="currentColor" /> : <Download size={18} />}
+                  {isRunning ? 'En cours' : game.installed ? 'Jouer' : `Installer via ${game.platformLabel}`}
                 </button>
               ) : <span className="muted-note">Lancement indisponible pour cette plateforme.</span>}
               <button className={`btn btn-lg btn-glass${game.favorite ? ' is-on' : ''}`} aria-pressed={game.favorite} onClick={onFavorite}>

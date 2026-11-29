@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AppSettings, ArtworkKind, RelayApi, SyncProgress, UpdateState } from '../shared/types'
+import type { AppSettings, ArtworkKind, RelayApi, RunningGame, SyncProgress, UpdateState } from '../shared/types'
 
 const api: RelayApi = {
   library: {
@@ -25,6 +25,7 @@ const api: RelayApi = {
     openFolder: (gameId) => ipcRenderer.invoke('library:open-folder', gameId),
     uninstall: (gameId) => ipcRenderer.invoke('library:uninstall', gameId),
     openSteamDb: (gameId) => ipcRenderer.invoke('library:open-steamdb', gameId),
+    exportLibrary: () => ipcRenderer.invoke('library:export'),
   },
   metadata: {
     get: (gameId) => ipcRenderer.invoke('metadata:get', gameId),
@@ -63,6 +64,8 @@ const api: RelayApi = {
     clearSteamGridDbKey: () => ipcRenderer.invoke('settings:clear-steamgriddb-key'),
     saveDeepLKey: (apiKey) => ipcRenderer.invoke('settings:save-deepl-key', apiKey),
     clearDeepLKey: () => ipcRenderer.invoke('settings:clear-deepl-key'),
+    reset: () => ipcRenderer.invoke('settings:reset'),
+    openDataDirectory: () => ipcRenderer.invoke('settings:open-data-directory'),
   },
   update: {
     getState: () => ipcRenderer.invoke('update:get-state'),
@@ -72,6 +75,20 @@ const api: RelayApi = {
       const handler = (_event: Electron.IpcRendererEvent, state: UpdateState) => listener(state)
       ipcRenderer.on('update:state', handler)
       return () => ipcRenderer.removeListener('update:state', handler)
+    },
+  },
+  app: {
+    openLink: (id) => ipcRenderer.invoke('app:open-link', id),
+    getLaunchContext: () => ipcRenderer.invoke('app:get-launch-context'),
+    acknowledgeLaunch: (kind) => ipcRenderer.invoke('app:acknowledge-launch', kind),
+    notifyReady: () => ipcRenderer.send('app:renderer-ready'),
+  },
+  processes: {
+    getRunning: () => ipcRenderer.invoke('processes:get-running'),
+    onChange: (listener: (running: RunningGame[]) => void) => {
+      const handler = (_event: Electron.IpcRendererEvent, running: RunningGame[]) => listener(running)
+      ipcRenderer.on('processes:changed', handler)
+      return () => ipcRenderer.removeListener('processes:changed', handler)
     },
   },
   window: {

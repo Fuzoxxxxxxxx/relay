@@ -6,6 +6,7 @@ import eaLogo from '../assets/platforms/ea.svg'
 import gogLogo from '../assets/platforms/gogdotcom.svg'
 import battleNetLogo from '../assets/platforms/battlenet.svg'
 import riotLogo from '../assets/platforms/riotgames.svg'
+import rockstarLogo from '../assets/platforms/rockstar.svg'
 import localLogo from '../assets/platforms/local.svg'
 import type { ArtworkPlatform, PlatformId } from '../shared/types'
 
@@ -18,6 +19,7 @@ export const platformLogos: Record<PlatformId, string> = {
   gog: gogLogo,
   battlenet: battleNetLogo,
   riot: riotLogo,
+  rockstar: rockstarLogo,
   local: localLogo,
 }
 
@@ -32,8 +34,9 @@ export const platforms: PlatformEntry[] = [
   { id: 'steam', label: 'Steam', supported: true },
   { id: 'epic', label: 'Epic Games', supported: true },
   { id: 'riot', label: 'Riot Games', supported: true },
+  { id: 'xbox', label: 'Xbox', supported: true },
+  { id: 'rockstar', label: 'Rockstar Games', supported: true },
   { id: 'local', label: 'Jeux locaux', supported: true },
-  { id: 'xbox', label: 'Xbox', supported: false },
   { id: 'ubisoft', label: 'Ubisoft Connect', supported: false },
   { id: 'ea', label: 'EA app', supported: false },
   { id: 'gog', label: 'GOG Galaxy', supported: false },
@@ -44,8 +47,10 @@ export function platformLabel(id: PlatformId): string {
   return platforms.find((platform) => platform.id === id)?.label ?? id
 }
 
+const artworkPlatforms: readonly PlatformId[] = ['steam', 'epic', 'riot', 'xbox', 'rockstar', 'local']
+
 export function toArtworkPlatform(platform: PlatformId): ArtworkPlatform | null {
-  return platform === 'steam' || platform === 'epic' || platform === 'riot' || platform === 'local' ? platform : null
+  return artworkPlatforms.includes(platform) ? (platform as ArtworkPlatform) : null
 }
 
 export function isLaunchable(platform: PlatformId): boolean {

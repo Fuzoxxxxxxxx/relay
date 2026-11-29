@@ -34,9 +34,14 @@ import { Sidebar } from './components/Sidebar'
 import type { AppView } from './components/Sidebar'
 import { Titlebar } from './components/Titlebar'
 import { UpdateBanner } from './components/UpdateBanner'
+import { UpdateDetails } from './components/UpdateDetails'
+import { WelcomePage } from './components/WelcomePage'
+import { WhatsNewPage } from './components/WhatsNewPage'
 import { clearArtworkCache, invalidateArtwork } from './lib/artworkCache'
 import { formatRelative, plural } from './lib/format'
 import { isLaunchable, platformLabel, platformLogos, platforms, toArtworkPlatform } from './lib/platforms'
+import { entriesBetween, hasHighlight } from './shared/changelog'
+import type { ChangelogEntry } from './shared/changelog'
 import type {
   AppSettings,
   CustomArtworkKind,
@@ -46,6 +51,7 @@ import type {
   PlatformId,
   PlatformStatus,
   RecentGame,
+  RunningGame,
   SortMode,
   SyncProgress,
   SyncResult,
@@ -61,12 +67,26 @@ const initialSettings: AppSettings = {
   launchAtStartup: false,
   density: 'comfortable',
   motion: 'system',
+  accent: 'violet',
+  ambientBackground: true,
+  platformBadges: true,
+  homeHero: true,
+  homeFavorites: true,
+  homeMostPlayed: true,
+  homeRecentlyAdded: true,
+  startMinimized: false,
+  afterLaunch: 'nothing',
+  syncOnStartup: false,
+  autoCheckUpdates: true,
+  includePrereleases: false,
+  splashAnimation: true,
   steamId: '',
   hasSteamApiKey: false,
   hasIgdbCredentials: false,
   hasSteamGridDbKey: false,
   hasDeepLKey: false,
   cacheDirectory: '',
+  dataDirectory: '',
 }
 
 const filterTitles: Record<LibraryFilter, string> = {
@@ -122,6 +142,12 @@ export default function App() {
   const [artVersions, setArtVersions] = useState<Record<string, number>>({})
   const [globalArtVersion, setGlobalArtVersion] = useState(0)
   const [featuredDetails, setFeaturedDetails] = useState<GameDetails | null>(null)
+  const [running, setRunning] = useState<RunningGame[]>([])
+  const [updateDetailsOpen, setUpdateDetailsOpen] = useState(false)
+  /** Page plein écran affichée à la place de l'application : bienvenue (première utilisation) ou nouveautés (nouvelle version), une seule à la fois. */
+  const [launchPage, setLaunchPage] = useState<
+    { kind: 'welcome'; version: string } | { kind: 'whats-new'; entries: ChangelogEntry[]; from: string | null } | null
+  >(null)
 
   const searchInput = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -140,13 +166,53 @@ export default function App() {
         setGames(loadedGames)
         setRecents(loadedRecents)
         setSettings(loadedSettings)
+        // « Synchroniser au démarrage » : la détection des jeux part dès que les préférences sont chargées.
+        if (loadedSettings.syncOnStartup) void syncLibrary()
       })
       .catch((loadError: unknown) => {
         if (active) setError(messageOf(loadError, 'Les données locales n’ont pas pu être chargées.'))
       })
+      .finally(() => {
+        // Données rendues : le splash peut laisser la place. setTimeout (pas requestAnimationFrame) : la fenêtre est encore masquée.
+        window.setTimeout(() => window.relay.app.notifyReady(), 50)
+      })
     return () => {
       active = false
       unsubscribe()
+    }
+  }, [])
+
+  /* Première utilisation ou nouvelle version : la lecture est idempotente, seule la fermeture de la page mémorise ce qui a été vu. */
+  useEffect(() => {
+    let active = true
+    const acknowledge = (kind: 'welcome' | 'whats-new'): void => {
+      void window.relay.app.acknowledgeLaunch(kind).catch(() => undefined)
+    }
+    window.relay.app.getLaunchContext()
+      .then((context) => {
+        if (!active) return
+        if (context.welcome) {
+          setLaunchPage({ kind: 'welcome', version: context.currentVersion })
+          return
+        }
+        if (!context.whatsNew) return
+        const entries = entriesBetween(context.whatsNew.from, context.whatsNew.to)
+        // Aucune note pour cette version : rien à présenter, on mémorise la version pour ne pas recalculer à chaque démarrage.
+        if (entries.length === 0) {
+          acknowledge('whats-new')
+          return
+        }
+        // Mise à jour corrective : simple message, sauf si une entrée demande la page complète.
+        if (context.whatsNew.change === 'patch' && !hasHighlight(entries)) {
+          setToast(`Relay a été mise à jour en version ${context.whatsNew.to}`)
+          acknowledge('whats-new')
+          return
+        }
+        setLaunchPage({ kind: 'whats-new', entries, from: context.whatsNew.from })
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
     }
   }, [])
 
@@ -156,10 +222,30 @@ export default function App() {
     return () => window.clearTimeout(timeout)
   }, [toast])
 
+  /* Le suivi des processus enregistre le lancement et le temps de jeu quelques secondes après le démarrage du jeu. */
+  useEffect(() => {
+    let active = true
+    window.relay.processes.getRunning()
+      .then((list) => {
+        if (active) setRunning(list)
+      })
+      .catch(() => undefined)
+    const unsubscribe = window.relay.processes.onChange((list) => {
+      setRunning(list)
+      void reloadLibrary().catch(() => undefined)
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
+
   /* Densité et animations : appliquées sur <html>, le CSS fait le reste. */
   useEffect(() => {
     const root = document.documentElement
     root.dataset.density = settings.density
+    root.dataset.accent = settings.accent
+    root.dataset.platformBadges = settings.platformBadges ? 'on' : 'off'
     const systemQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     const applyMotion = (): void => {
       const reduced = settings.motion === 'reduced' || (settings.motion === 'system' && systemQuery.matches)
@@ -168,7 +254,7 @@ export default function App() {
     applyMotion()
     systemQuery.addEventListener('change', applyMotion)
     return () => systemQuery.removeEventListener('change', applyMotion)
-  }, [settings.density, settings.motion])
+  }, [settings.density, settings.motion, settings.accent, settings.platformBadges])
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 })
@@ -178,6 +264,7 @@ export default function App() {
 
   const gameMap = useMemo(() => new Map(games.map((game) => [game.id, game])), [games])
   const selectedGame = selectedId ? gameMap.get(selectedId) ?? null : null
+  const runningStarts = useMemo(() => new Map(running.map((item) => [item.gameId, item.startedAt])), [running])
 
   const counts = useMemo<Record<LibraryFilter, number>>(() => {
     const visible = games.filter((game) => !game.hidden)
@@ -220,6 +307,7 @@ export default function App() {
       if (sortMode === 'title') return byTitle
       if (sortMode === 'added') return second.addedAt.localeCompare(first.addedAt) || byTitle
       if (sortMode === 'playCount') return second.launchCount - first.launchCount || byTitle
+      if (sortMode === 'playTime') return second.playTimeSeconds - first.playTimeSeconds || second.launchCount - first.launchCount || byTitle
       return (second.lastPlayedAt ?? '').localeCompare(first.lastPlayedAt ?? '') || byTitle
     })
   }, [filter, games, platform, search, settings.sortMode])
@@ -236,7 +324,7 @@ export default function App() {
     return {
       favorites: visible.filter((game) => game.favorite).slice(0, 24),
       added: [...visible].sort((first, second) => second.addedAt.localeCompare(first.addedAt)).slice(0, 24),
-      mostPlayed: visible.filter((game) => game.launchCount > 0).sort((first, second) => second.launchCount - first.launchCount).slice(0, 24),
+      mostPlayed: visible.filter((game) => game.playTimeSeconds > 0 || game.launchCount > 0).sort((first, second) => second.playTimeSeconds - first.playTimeSeconds || second.launchCount - first.launchCount).slice(0, 24),
     }
   }, [games])
 
@@ -246,6 +334,7 @@ export default function App() {
   const versionOf = (game: GameRecord) => globalArtVersion * 1000 + (artVersions[game.id] ?? 0)
   const featuredId = featured?.id ?? null
   const featuredVersion = featured ? versionOf(featured) : 0
+  const featuredRunning = featured !== null && featured.installed && runningStarts.has(featured.id)
   const emptyLibrary = games.length === 0
 
   useEffect(() => {
@@ -326,13 +415,19 @@ export default function App() {
     }
   }
 
+  function closeLaunchPage(): void {
+    const page = launchPage
+    setLaunchPage(null)
+    if (page) void window.relay.app.acknowledgeLaunch(page.kind).catch(() => undefined)
+  }
+
   /* ---------- Actions sur la bibliothèque ---------- */
 
   async function syncLibrary(): Promise<void> {
     setSyncing(true)
     setError('')
     setSyncSummary(null)
-    setSyncProgress({ stage: 'Préparation de la synchronisation', completed: 0, total: 5 })
+    setSyncProgress({ stage: 'Préparation de la synchronisation', completed: 0, total: 7 })
     try {
       const result = await window.relay.library.sync()
       await reloadLibrary()
@@ -359,11 +454,21 @@ export default function App() {
 
   async function launch(game: GameRecord): Promise<void> {
     if (!isLaunchable(game.platform)) return
+    if (game.installed && runningStarts.has(game.id)) {
+      setToast(`${game.title} est déjà en cours d’exécution`)
+      return
+    }
     setLaunchingId(game.id)
     setError('')
     try {
-      await window.relay.library.launch(game.id)
+      const result = await window.relay.library.launch(game.id)
       await reloadLibrary()
+      if (result.status === 'already-running') {
+        setToast(`${game.title} est déjà en cours de lancement`)
+        return
+      }
+      if (game.installed && settings.afterLaunch === 'minimize') window.relay.window.minimize()
+      else if (game.installed && settings.afterLaunch === 'close') window.relay.window.close()
       setToast(game.installed
         ? `Lancement de ${game.title} transmis à ${game.platformLabel}`
         : `Ouverture de l’installation de ${game.title} via ${game.platformLabel}`)
@@ -629,6 +734,7 @@ export default function App() {
       variant={variant}
       version={versionOf(game)}
       launching={launchingId === game.id}
+      running={runningStarts.has(game.id)}
       onOpen={(opened) => setSelectedId(opened.id)}
       onFavorite={(target) => void toggleFavorite(target)}
       onLaunch={(target) => void launch(target)}
@@ -645,7 +751,8 @@ export default function App() {
     <div className="app">
       <Titlebar search={search} searchRef={searchInput} onSearch={changeSearch} />
 
-      <div className="body">
+      {/* Le corps de l'application reste monté (défilement, état) : on le masque simplement derrière la page plein écran. */}
+      <div className="body" style={launchPage ? { display: 'none' } : undefined}>
         <Sidebar
           view={view}
           filter={filter}
@@ -657,14 +764,14 @@ export default function App() {
         />
 
         <main className="main">
-          {ambientGame && (
+          {ambientGame && settings.ambientBackground && (
             <div className="ambient" aria-hidden="true">
               <Artwork key={ambientGame.id} game={ambientGame} kind="hero" alt="" version={versionOf(ambientGame)} />
             </div>
           )}
 
           <div className="scroll" ref={scroller}>
-            <UpdateBanner onError={setError} />
+            <UpdateBanner onError={setError} onOpenDetails={() => setUpdateDetailsOpen(true)} />
             {syncProgress && (
               <div className="banner banner-progress" role="status">
                 <div><LoaderCircle size={15} className="spin" /><span>{syncProgress.stage}</span><strong>{syncProgress.completed}/{syncProgress.total}</strong></div>
@@ -690,6 +797,7 @@ export default function App() {
                 game={selectedGame}
                 version={versionOf(selectedGame)}
                 launching={launchingId === selectedGame.id}
+                runningSince={runningStarts.get(selectedGame.id) ?? null}
                 busy={busy}
                 onBack={() => setSelectedId(null)}
                 onLaunch={() => void launch(selectedGame)}
@@ -721,7 +829,7 @@ export default function App() {
                     <div className="welcome-copy">
                       <span className="eyebrow">Bienvenue sur Relay</span>
                       <h1>Tous vos jeux, au même endroit.</h1>
-                      <p>Importez les jeux installés depuis Steam, Epic Games et Riot Games, ou ajoutez n’importe quel programme .exe. Chaque jeu reçoit sa vraie description et ses bonnes images, sans rien deviner.</p>
+                      <p>Importez les jeux installés depuis Steam, Epic Games, Riot Games, Xbox et Rockstar Games, ou ajoutez n’importe quel programme .exe. Chaque jeu reçoit sa vraie description et ses bonnes images, sans rien deviner.</p>
                       <div className="welcome-actions">
                         <button className="btn btn-primary btn-lg" disabled={syncing} onClick={() => void syncLibrary()}>
                           {syncing ? <LoaderCircle size={17} className="spin" /> : <RefreshCw size={16} />}Détecter mes jeux
@@ -731,7 +839,7 @@ export default function App() {
                       <p className="welcome-note"><ShieldCheck size={14} />Lecture locale uniquement · aucun mot de passe requis</p>
                     </div>
                     <div className="welcome-status">
-                      {(['steam', 'epic', 'riot'] as const).map((id) => {
+                      {(['steam', 'epic', 'riot', 'xbox', 'rockstar'] as const).map((id) => {
                         const status = statusOf(id)
                         return (
                           <div key={id}>
@@ -745,7 +853,7 @@ export default function App() {
                   </section>
                 ) : (
                   <>
-                    {featured && (
+                    {featured && settings.homeHero && (
                       <section className="hero">
                         <Artwork game={featured} kind="hero" alt="" className="hero-art" version={featuredVersion} />
                         <div className="hero-shade" />
@@ -756,9 +864,9 @@ export default function App() {
                           {featuredText && <p className="hero-text">{featuredText}</p>}
                           <div className="hero-actions">
                             {isLaunchable(featured.platform) && (
-                              <button className="btn btn-primary btn-lg" disabled={launchingId === featured.id} onClick={() => void launch(featured)}>
-                                {launchingId === featured.id ? <LoaderCircle size={17} className="spin" /> : featured.installed ? <Play size={17} fill="currentColor" /> : <Download size={17} />}
-                                {featured.installed ? 'Jouer' : 'Installer'}
+                              <button className={`btn btn-primary btn-lg${featuredRunning ? ' is-running' : ''}`} disabled={launchingId === featured.id || featuredRunning} onClick={() => void launch(featured)}>
+                                {launchingId === featured.id ? <LoaderCircle size={17} className="spin" /> : featuredRunning ? <span className="run-dot" aria-hidden="true" /> : featured.installed ? <Play size={17} fill="currentColor" /> : <Download size={17} />}
+                                {featuredRunning ? 'En cours' : featured.installed ? 'Jouer' : 'Installer'}
                               </button>
                             )}
                             <button className="btn btn-lg btn-glass" onClick={() => setSelectedId(featured.id)}><Info size={16} />Voir la fiche</button>
@@ -773,13 +881,15 @@ export default function App() {
                         {recentEntries.slice(0, 14).map(({ game }) => poster(game, 'wide'))}
                       </Shelf>
                     )}
-                    {shelves.favorites.length > 0 && (
+                    {settings.homeFavorites && shelves.favorites.length > 0 && (
                       <Shelf title="Favoris" onSeeAll={() => goLibrary('favorites')}>{shelves.favorites.map((game) => poster(game))}</Shelf>
                     )}
-                    {shelves.mostPlayed.length > 0 && (
-                      <Shelf title="Les plus lancés">{shelves.mostPlayed.map((game) => poster(game))}</Shelf>
+                    {settings.homeMostPlayed && shelves.mostPlayed.length > 0 && (
+                      <Shelf title="Les plus joués" subtitle="Par temps de jeu">{shelves.mostPlayed.map((game) => poster(game))}</Shelf>
                     )}
-                    <Shelf title="Ajoutés récemment" onSeeAll={() => goLibrary('all')}>{shelves.added.map((game) => poster(game))}</Shelf>
+                    {settings.homeRecentlyAdded && (
+                      <Shelf title="Ajoutés récemment" onSeeAll={() => goLibrary('all')}>{shelves.added.map((game) => poster(game))}</Shelf>
+                    )}
                   </>
                 )}
               </section>
@@ -841,6 +951,7 @@ export default function App() {
                         >
                           <option value="lastPlayed">Dernière utilisation</option>
                           <option value="playCount">Plus lancés</option>
+                          <option value="playTime">Temps de jeu</option>
                           <option value="title">Nom du jeu</option>
                           <option value="added">Date d’ajout</option>
                         </select>
@@ -860,7 +971,7 @@ export default function App() {
                   <>
                     {settings.viewMode === 'list' && (
                       <div className="list-head" aria-hidden="true">
-                        <span>Jeu</span><span>Plateforme</span><span>État</span><span>Dernier lancement</span><span>Lancements</span><span />
+                        <span>Jeu</span><span>Plateforme</span><span>État</span><span>Dernier lancement</span><span>Temps de jeu</span><span>Lancements</span><span />
                       </div>
                     )}
                     <div className={`games ${settings.viewMode === 'list' ? 'games-list' : 'games-grid'}`} style={{ '--card-size': `${settings.cardSize}px` } as CSSProperties}>
@@ -871,6 +982,7 @@ export default function App() {
                           view={settings.viewMode}
                           version={versionOf(game)}
                           launching={launchingId === game.id}
+                          running={runningStarts.has(game.id)}
                           onOpen={(opened) => setSelectedId(opened.id)}
                           onFavorite={(target) => void toggleFavorite(target)}
                           onLaunch={(target) => void launch(target)}
@@ -951,6 +1063,32 @@ export default function App() {
           </section>
         </div>
       )}
+
+      {launchPage?.kind === 'welcome' && (
+        <WelcomePage
+          version={launchPage.version}
+          onContinue={closeLaunchPage}
+          onSync={() => {
+            closeLaunchPage()
+            void syncLibrary()
+          }}
+          onSettings={() => {
+            closeLaunchPage()
+            setSelectedId(null)
+            setView('settings')
+          }}
+        />
+      )}
+      {launchPage?.kind === 'whats-new' && (
+        <WhatsNewPage
+          entries={launchPage.entries}
+          fromVersion={launchPage.from}
+          onContinue={closeLaunchPage}
+          onOpenReleases={() => void window.relay.app.openLink('releases').catch(() => undefined)}
+        />
+      )}
+
+      <UpdateDetails open={updateDetailsOpen} onClose={() => setUpdateDetailsOpen(false)} onError={setError} />
 
       {toast && <div className="toast" role="status"><Check size={16} />{toast}</div>}
     </div>

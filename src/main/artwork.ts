@@ -229,6 +229,7 @@ export class GameArtworkService {
   private validate(platform: ArtworkPlatform, appId: string, title: string, kind: ArtworkKind): void {
     if (platform === 'steam' && !/^\d+$/.test(appId)) throw new Error('Identifiant Steam invalide.')
     if (platform === 'epic' && !/^[A-Za-z0-9._-]{1,128}$/.test(appId)) throw new Error('Identifiant Epic invalide.')
+    if ((platform === 'xbox' || platform === 'rockstar') && !/^[A-Za-z0-9._-]{1,128}$/.test(appId)) throw new Error('Identifiant de jeu invalide.')
     if (platform === 'riot' && !['league_of_legends', 'valorant', 'pft'].includes(appId)) throw new Error('Identifiant Riot invalide.')
     if (platform === 'local' && !/^[a-f0-9]{64}$/.test(appId)) throw new Error('Identifiant de jeu local invalide.')
     if (!title.trim() || title.length > 200) throw new Error('Titre de jeu invalide.')
@@ -278,7 +279,7 @@ export class GameArtworkService {
    * précédente ne donne aucune image) :
    * - Epic : egdata uniquement (+ catalogue Epic local), les autres catalogues seulement après un choix manuel ;
    * - Riot : visuel officiel du launcher, puis egdata, puis Steam / SteamGridDB / IGDB ;
-   * - Steam et jeux locaux : visuels Steam, SteamGridDB, IGDB, repli Steam (jamais egdata).
+   * - Steam, Xbox, Rockstar et jeux locaux : visuels Steam, SteamGridDB, IGDB, repli Steam (jamais egdata).
    */
   private async download(
     platform: ArtworkPlatform,

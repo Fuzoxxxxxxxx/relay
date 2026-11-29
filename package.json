@@ -1,7 +1,7 @@
 {
   "name": "relay",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Launcher desktop de bibliothèque de jeux multi-plateforme",
   "main": "dist-electron/main/main.js",
   "scripts": {
@@ -12,9 +12,10 @@
     "test": "vitest run --exclude dist-electron/**",
     "preview": "vite preview",
     "icons": "node scripts/make-icons.mjs",
-    "dist:win": "npm run build && electron-builder --win nsis --publish never",
+    "installer:art": "node scripts/make-installer-art.mjs",
+    "dist:win": "npm run installer:art && npm run build && electron-builder --win nsis --publish never",
     "dist:portable": "npm run build && electron-builder --win portable --publish never",
-    "release:win": "npm run build && electron-builder --win nsis --publish always"
+    "release:win": "npm run installer:art && npm run build && electron-builder --win nsis --publish always"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -69,14 +70,24 @@
       ]
     },
     "nsis": {
-      "oneClick": true,
+      "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Relay",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
+      "uninstallDisplayName": "Relay",
+      "language": "1036",
+      "multiLanguageInstaller": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "include": "build/installer.nsh",
       "artifactName": "Relay-Setup-${version}.${ext}"
     },
     "publish": [

@@ -6,9 +6,11 @@ import type { UpdateState } from '../shared/types'
 interface UpdatePanelProps {
   onToast: (message: string) => void
   onError: (message: string) => void
+  /** Vérification automatique activée (réglage « Rechercher automatiquement »). */
+  autoCheck?: boolean
 }
 
-function describe(state: UpdateState): string {
+function describe(state: UpdateState, autoCheck: boolean): string {
   switch (state.status) {
     case 'disabled':
       return 'Les mises à jour automatiques sont inactives en mode développement.'
@@ -16,6 +18,8 @@ function describe(state: UpdateState): string {
       return 'Recherche d’une mise à jour…'
     case 'downloading':
       return `Téléchargement de la version ${state.version ?? ''} : ${state.percent} %`
+    case 'verifying':
+      return 'Vérification de la mise à jour…'
     case 'downloaded':
       return `La version ${state.version} est prête à être installée.`
     case 'up-to-date':
@@ -23,17 +27,17 @@ function describe(state: UpdateState): string {
     case 'error':
       return state.error ?? 'La recherche de mise à jour a échoué.'
     default:
-      return 'Vérification au démarrage, puis toutes les 4 heures.'
+      return autoCheck ? 'Vérification au démarrage, puis toutes les 4 heures.' : 'La vérification automatique est désactivée : lancez une recherche quand vous le souhaitez.'
   }
 }
 
-export function UpdatePanel({ onToast, onError }: UpdatePanelProps) {
+export function UpdatePanel({ onToast, onError, autoCheck = true }: UpdatePanelProps) {
   const state = useUpdateState()
   const [installing, setInstalling] = useState(false)
 
   if (!state) return null
 
-  const checking = state.status === 'checking' || state.status === 'downloading'
+  const checking = state.status === 'checking' || state.status === 'downloading' || state.status === 'verifying'
 
   async function check(): Promise<void> {
     try {
@@ -58,7 +62,7 @@ export function UpdatePanel({ onToast, onError }: UpdatePanelProps) {
     <section className="panel">
       <div className="panel-head"><span className="panel-icon"><Download size={18} /></span><div><h2>Mises à jour</h2><p>Version installée : {state.currentVersion}</p></div></div>
       <div className="setting">
-        <div><strong>{describe(state)}</strong><small>Les mises à jour se téléchargent en arrière-plan et s’installent à la fermeture de Relay.</small></div>
+        <div><strong>{describe(state, autoCheck)}</strong><small>Les mises à jour se téléchargent en arrière-plan et s’installent à la fermeture de Relay.</small></div>
         {state.status === 'downloaded' ? (
           <button className="btn btn-primary" disabled={installing} onClick={() => void install()}>
             {installing ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />}Redémarrer et installer
