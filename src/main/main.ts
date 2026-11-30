@@ -67,6 +67,11 @@ import type { EpicInstalledGame, EpicScanResult } from '../platforms/epic/adapte
 import { scanRiotGames } from '../platforms/riot/adapter'
 import { launchXboxGame, scanXboxGames } from '../platforms/xbox/adapter'
 import { scanRockstarGames } from '../platforms/rockstar/adapter'
+import { scanGogGames } from '../platforms/gog/adapter'
+import { scanEaGames } from '../platforms/ea/adapter'
+import { scanUbisoftGames } from '../platforms/ubisoft/adapter'
+import { scanBattleNetGames } from '../platforms/battlenet/adapter'
+import type { InstallScanResult } from '../platforms/installs'
 import { inspectGameExecutable, localGameId, validateGameExecutable } from '../platforms/local/adapter'
 import { IgdbClient } from '../platforms/igdb/adapter'
 import { SteamGridDbClient } from '../platforms/steamgriddb/adapter'
@@ -219,13 +224,6 @@ const externalLinks: Record<ExternalLinkId, string> = {
   deepl: 'https://www.deepl.com/',
 }
 
-const platformFallbacks: Array<{ id: PlatformId; label: string; note: string }> = [
-  { id: 'ubisoft', label: 'Ubisoft Connect', note: 'Import local non disponible pour le moment.' },
-  { id: 'ea', label: 'EA app', note: 'Import local non disponible pour le moment.' },
-  { id: 'gog', label: 'GOG Galaxy', note: 'Import local non disponible pour le moment.' },
-  { id: 'battlenet', label: 'Battle.net', note: 'Import local non disponible pour le moment.' },
-]
-
 function trustedSender(event: IpcMainInvokeEvent): void {
   const senderUrl = event.senderFrame?.url ?? ''
   const isDev = isSameOrigin(senderUrl, process.env.VITE_DEV_SERVER_URL)
@@ -256,7 +254,7 @@ function requireString(value: unknown, label: string, maxLength = 256): string {
   return value
 }
 
-const monitoredPlatforms: readonly string[] = ['steam', 'epic', 'riot', 'xbox', 'rockstar', 'local']
+const monitoredPlatforms: readonly string[] = ['steam', 'epic', 'riot', 'xbox', 'rockstar', 'gog', 'ea', 'ubisoft', 'battlenet', 'local']
 
 function isArtworkPlatform(value: unknown): value is ArtworkPlatform {
   return typeof value === 'string' && monitoredPlatforms.includes(value)
@@ -266,9 +264,9 @@ function isMonitoredPlatform(platform: PlatformId): boolean {
   return monitoredPlatforms.includes(platform)
 }
 
-/** Enregistre les jeux Xbox ou Rockstar d'un scan : le statut d'installation n'est réinitialisé que si la lecture est complète. */
+/** Enregistre les jeux d'un scan par registre (Xbox, Rockstar, GOG, EA, Ubisoft, Battle.net) : le statut d'installation n'est réinitialisé que si la lecture est complète. */
 async function syncInstalledPlatform(
-  platform: 'xbox' | 'rockstar',
+  platform: 'xbox' | 'rockstar' | 'gog' | 'ea' | 'ubisoft' | 'battlenet',
   scan: {
     detected: boolean
     complete: boolean
@@ -321,6 +319,33 @@ function epicNote(scan: EpicScanResult): string {
   return `${base} Non importé(s) : ${shown}${more}.`
 }
 
+/** Chemin normalisé servant à reconnaître un même jeu vu par deux launchers. */
+function installKey(installPath: string): string {
+  return path.resolve(installPath).toLowerCase()
+}
+
+/**
+ * Lance le scan d'un launcher (GOG, EA, Ubisoft, Battle.net). Un jeu déjà détecté dans le même dossier par une autre
+ * plateforme y reste (pas de doublon) ; une erreur est notée sans interrompre la synchronisation.
+ */
+async function runInstallScan(
+  label: string,
+  scan: () => Promise<InstallScanResult>,
+  claimed: Set<string>,
+  errors: string[],
+): Promise<InstallScanResult> {
+  try {
+    const result = await scan()
+    errors.push(...result.errors)
+    const games = result.games.filter((game) => !claimed.has(installKey(game.installPath)))
+    for (const game of games) claimed.add(installKey(game.installPath))
+    return { ...result, games }
+  } catch (error) {
+    errors.push(`${label} : ${error instanceof Error ? error.message : 'Erreur de lecture inconnue.'}`)
+    return { detected: false, complete: false, games: [], errors: [] }
+  }
+}
+
 function refreshProcessMonitor(): void {
   void processMonitor.refreshGames().catch((error: unknown) => {
     console.error('Relay — actualisation du suivi des jeux impossible :', error)
@@ -365,13 +390,26 @@ async function handOffLaunch(game: GameRecord): Promise<void> {
     await launchXboxGame(game.externalId, game.installPath)
     return
   }
-  if (game.platform === 'rockstar') {
+  const launchers: Partial<Record<PlatformId, string>> = {
+    rockstar: 'le Rockstar Games Launcher',
+    gog: 'GOG Galaxy',
+    ea: 'l’EA app',
+    battlenet: 'Battle.net',
+  }
+  const launcher = launchers[game.platform]
+  if (launcher) {
     if (!game.installed || !game.installPath || !game.launchPath) {
-      throw new Error('Relay ne connaît pas le programme de lancement de ce jeu Rockstar Games : lancez-le depuis le Rockstar Games Launcher.')
+      throw new Error(`Relay ne connaît pas le programme de lancement de ce jeu ${game.platformLabel} : lancez-le depuis ${launcher}.`)
     }
     const executable = await validateGameExecutable(game.installPath, game.launchPath)
     const launchError = await shell.openPath(executable)
     if (launchError) throw new Error(`Impossible de lancer ${game.title} : ${launchError}`)
+    return
+  }
+  if (game.platform === 'ubisoft') {
+    if (!game.installed) throw new Error('Ce jeu Ubisoft Connect n’est pas installé.')
+    if (!/^\d{1,10}$/.test(game.externalId)) throw new Error('Identifiant Ubisoft Connect invalide.')
+    await shell.openExternal(`uplay://launch/${game.externalId}/0`)
     return
   }
   throw new Error('Aucune méthode de lancement vérifiée n’est disponible pour ce jeu.')
@@ -397,7 +435,7 @@ async function requireGame(gameId: unknown) {
 
 /** Oublie images automatiques et correspondances de tous les jeux (les choix manuels sont conservés). */
 async function refreshAllArtwork(): Promise<number> {
-  artworkService.resetLookupCache('steam', 'epic', 'riot', 'xbox', 'rockstar', 'local')
+  artworkService.resetLookupCache('steam', 'epic', 'riot', 'xbox', 'rockstar', 'gog', 'ea', 'ubisoft', 'battlenet', 'local')
   let refreshed = 0
   for (const game of await listGames()) {
     if (!isArtworkPlatform(game.platform)) continue
@@ -422,8 +460,8 @@ async function registerIpcHandlers(): Promise<void> {
       event.sender.send('library:sync-progress', { stage, completed, total })
     }
     const errors: string[] = []
-    const total = 7
-    sendProgress('Recherche de Steam, Epic Games, Riot Games, Xbox et Rockstar Games', 0, total)
+    const total = 11
+    sendProgress('Recherche des launchers installés (Steam, Epic Games, Riot Games, Xbox, Rockstar, GOG, EA, Ubisoft, Battle.net)', 0, total)
     const steamRoot = await findSteamRoot()
     sendProgress('Lecture des bibliothèques Steam', 1, total)
     let steamGames: Array<{ appId: string; title: string; installPath: string }> = []
@@ -511,7 +549,19 @@ async function registerIpcHandlers(): Promise<void> {
       errors.push(`Rockstar Games : ${error instanceof Error ? error.message : 'Erreur de lecture inconnue.'}`)
     }
 
-    sendProgress('Enregistrement des jeux détectés', 6, total)
+    // Un jeu déjà vu dans un dossier par un launcher n'est pas ajouté une seconde fois par un autre (ex. jeu EA ou Ubisoft installé via Steam).
+    const claimedInstalls = new Set([...steamGames, ...epicScan.games, ...rockstarScan.games].map((game) => installKey(game.installPath)))
+
+    sendProgress('Lecture des jeux GOG', 6, total)
+    const gogScan = await runInstallScan('GOG', scanGogGames, claimedInstalls, errors)
+    sendProgress('Lecture des jeux EA app', 7, total)
+    const eaScan = await runInstallScan('EA app', scanEaGames, claimedInstalls, errors)
+    sendProgress('Lecture des jeux Ubisoft Connect', 8, total)
+    const ubisoftScan = await runInstallScan('Ubisoft Connect', scanUbisoftGames, claimedInstalls, errors)
+    sendProgress('Lecture des jeux Battle.net', 9, total)
+    const battleNetScan = await runInstallScan('Battle.net', scanBattleNetGames, claimedInstalls, errors)
+
+    sendProgress('Enregistrement des jeux détectés', 10, total)
     const steamResult = steamDetected
       ? await syncPlatformGames('steam', {
         installedGames: steamGames,
@@ -562,15 +612,22 @@ async function registerIpcHandlers(): Promise<void> {
     const xboxResult = await syncInstalledPlatform('xbox', xboxScan)
     await removePlatformGames('xbox', xboxScan.excluded)
     const rockstarResult = await syncInstalledPlatform('rockstar', rockstarScan)
+    const gogResult = await syncInstalledPlatform('gog', gogScan)
+    const eaResult = await syncInstalledPlatform('ea', eaScan)
+    const ubisoftResult = await syncInstalledPlatform('ubisoft', ubisoftScan)
+    const battleNetResult = await syncInstalledPlatform('battlenet', battleNetScan)
 
     const allGames = await listGames()
     const localGames = allGames.filter((game) => game.platform === 'local')
     sendProgress('Synchronisation terminée', total, total)
     refreshProcessMonitor()
     return {
-      added: steamResult.added + epicResult.added + riotResult.added + xboxResult.added + rockstarResult.added,
-      updated: steamResult.updated + epicResult.updated + riotResult.updated + xboxResult.updated + rockstarResult.updated,
-      installed: steamGames.length + epicScan.games.length + riotScan.games.length + xboxScan.games.length + rockstarScan.games.length + localGames.length,
+      added: steamResult.added + epicResult.added + riotResult.added + xboxResult.added + rockstarResult.added
+        + gogResult.added + eaResult.added + ubisoftResult.added + battleNetResult.added,
+      updated: steamResult.updated + epicResult.updated + riotResult.updated + xboxResult.updated + rockstarResult.updated
+        + gogResult.updated + eaResult.updated + ubisoftResult.updated + battleNetResult.updated,
+      installed: steamGames.length + epicScan.games.length + riotScan.games.length + xboxScan.games.length + rockstarScan.games.length
+        + gogScan.games.length + eaScan.games.length + ubisoftScan.games.length + battleNetScan.games.length + localGames.length,
       ownedImported: ownedGames.length,
       platforms: [
         steamPlatformStatus(steamDetected, steamGames.length, steamNote),
@@ -611,6 +668,42 @@ async function registerIpcHandlers(): Promise<void> {
             : 'Le Rockstar Games Launcher n’a pas été détecté.',
         },
         {
+          id: 'gog',
+          label: 'GOG Galaxy',
+          detected: gogScan.detected,
+          installedGames: gogScan.games.length,
+          note: gogScan.detected
+            ? `${gogScan.games.length} jeu(x) installé(s) trouvé(s) via le registre GOG (Galaxy ou installeur hors ligne).`
+            : 'GOG Galaxy n’a pas été détecté.',
+        },
+        {
+          id: 'ea',
+          label: 'EA app',
+          detected: eaScan.detected,
+          installedGames: eaScan.games.length,
+          note: eaScan.detected
+            ? `${eaScan.games.length} jeu(x) installé(s) trouvé(s) via le registre de l’EA app.`
+            : 'L’EA app n’a pas été détectée.',
+        },
+        {
+          id: 'ubisoft',
+          label: 'Ubisoft Connect',
+          detected: ubisoftScan.detected,
+          installedGames: ubisoftScan.games.length,
+          note: ubisoftScan.detected
+            ? `${ubisoftScan.games.length} jeu(x) installé(s) trouvé(s) via Ubisoft Connect.`
+            : 'Ubisoft Connect n’a pas été détecté.',
+        },
+        {
+          id: 'battlenet',
+          label: 'Battle.net',
+          detected: battleNetScan.detected,
+          installedGames: battleNetScan.games.length,
+          note: battleNetScan.detected
+            ? `${battleNetScan.games.length} jeu(x) Blizzard installé(s) trouvé(s) via Battle.net.`
+            : 'Battle.net n’a pas été détecté.',
+        },
+        {
           id: 'local',
           label: 'Jeux locaux',
           detected: localGames.length > 0,
@@ -619,7 +712,6 @@ async function registerIpcHandlers(): Promise<void> {
             ? `${localGames.length} jeu(x) ajouté(s) manuellement depuis un fichier .exe.`
             : 'Déposez le fichier .exe du jeu dans cette section pour l’ajouter.',
         },
-        ...platformFallbacks.map((platform) => ({ ...platform, detected: false, installedGames: 0 })),
       ],
       errors,
     }
@@ -715,8 +807,8 @@ async function registerIpcHandlers(): Promise<void> {
     trustedSender(event)
     if (title !== null && typeof title !== 'string') throw new Error('Nom du jeu invalide.')
     const updated = await renameGame(requireString(gameId, 'Identifiant du jeu'), title)
-    // Epic, Xbox, Rockstar et les jeux locaux retrouvent leurs images à partir du nom : on relance la recherche.
-    if (updated.platform === 'local' || updated.platform === 'epic' || updated.platform === 'xbox' || updated.platform === 'rockstar') {
+    // Epic, Xbox, Rockstar, les autres launchers et les jeux locaux retrouvent leurs images à partir du nom : on relance la recherche.
+    if (updated.platform !== 'steam' && updated.platform !== 'riot' && isArtworkPlatform(updated.platform)) {
       await artworkService.refresh(updated.platform, updated.externalId, updated.title)
     }
     return updated

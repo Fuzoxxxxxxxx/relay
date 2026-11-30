@@ -52,14 +52,20 @@ $gamingApp = $null -ne (Get-AppxPackage -Name 'Microsoft.GamingApp' -ErrorAction
 $alwaysGames = @('Microsoft.4297127D64EC6')
 $packages = @()
 foreach ($pkg in Get-AppxPackage) {
-  if ($pkg.IsFramework -or -not $pkg.InstallLocation) { continue }
+  if ($pkg.IsFramework -or $pkg.IsResourcePackage -or -not $pkg.InstallLocation) { continue }
   $location = [string]$pkg.InstallLocation
   $isGame = ($alwaysGames -contains $pkg.Name) -or ($location -match '\\XboxGames\\') -or (Test-Path -LiteralPath (Join-Path $location 'MicrosoftGame.Config'))
+  # Jeux du Microsoft Store dans WindowsApps (dossier protégé, sans MicrosoftGame.Config) : reconnus à l'API Xbox Live de leur manifeste.
+  $manifest = $null
+  if ($isGame -or ($pkg.SignatureKind -eq 'Store' -and $pkg.Name -notmatch '^(Microsoft\.(Xbox|Gaming)|Windows\.)')) {
+    try { $manifest = Get-AppxPackageManifest -Package $pkg -ErrorAction Stop } catch { }
+  }
+  if (-not $isGame -and $manifest -and $manifest.OuterXml -match 'Microsoft\.Xbox\.Services|EraAdapter\.Windows\.Xbox|XboxLive|Microsoft\.GamingServices') { $isGame = $true }
   if (-not $isGame) { continue }
   $apps = @()
   $title = $null
   try {
-    $manifest = [xml](Get-Content -LiteralPath (Join-Path $location 'AppxManifest.xml') -Raw -ErrorAction Stop)
+    if (-not $manifest) { $manifest = [xml](Get-Content -LiteralPath (Join-Path $location 'AppxManifest.xml') -Raw -ErrorAction Stop) }
     foreach ($application in @($manifest.Package.Applications.Application)) {
       $apps += [pscustomobject]@{ Id = [string]$application.Id; Executable = [string]$application.Executable }
       $key = [string]$pkg.PackageFamilyName + '!' + [string]$application.Id
@@ -148,6 +154,11 @@ function titleFromPackage(installPath: string, pkg: XboxPackage): string {
   return prettifyFolderName(xboxFolder ?? pkg.name.replace(/^Microsoft\./i, ''))
 }
 
+/** « HelloNeighbor » (nom du menu Démarrer sans espace) → « Hello Neighbor ». */
+function spaceCamelCase(title: string): string {
+  return /\s/.test(title) ? title : title.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+}
+
 /** Vérifie les dossiers sur disque (un paquet peut rester listé après un déplacement) et repère l'exécutable du jeu. */
 export async function resolveXboxGames(
   packages: XboxPackage[],
@@ -181,7 +192,7 @@ export async function resolveXboxGames(
     const installPath = path.resolve(pkg.location)
     games.push({
       appId: pkg.family,
-      title: pkg.title ?? titleFromPackage(installPath, pkg),
+      title: pkg.title ? spaceCamelCase(pkg.title) : titleFromPackage(installPath, pkg),
       installPath,
       launchExecutable: readable ? await findGameExecutable(installPath, pkg) : null,
       ...(pkg.title ? {} : { titleIsGuess: true }),
@@ -212,17 +223,30 @@ export async function scanXboxGames(): Promise<XboxScanResult> {
 /** Identifiant de lancement « PackageFamilyName!ApplicationId » : l'Application Id vient du manifeste (« Game » par défaut). */
 export async function resolveXboxAumid(family: string, installPath: string | null): Promise<string> {
   if (!FAMILY_NAME.test(family)) throw new Error('Identifiant Xbox invalide.')
-  let applicationId = 'Game'
+  let applicationId: string | null = null
   if (installPath) {
     try {
       const manifest = await readFile(path.join(installPath, 'AppxManifest.xml'), 'utf8')
       const found = /<Application\b[^>]*\bId="([^"]+)"/i.exec(manifest)?.[1]
       if (found && APPLICATION_ID.test(found)) applicationId = found
     } catch {
-      // manifeste illisible : identifiant par défaut
+      // manifeste illisible (WindowsApps est protégé) : on interroge Windows
     }
   }
-  return `${family}!${applicationId}`
+  if (!applicationId) {
+    try {
+      const result = await runPowerShellJson(
+        `$pkg = Get-AppxPackage | Where-Object { $_.PackageFamilyName -eq '${family}' } | Select-Object -First 1\n`
+        + 'if ($pkg) { $m = Get-AppxPackageManifest -Package $pkg; [pscustomobject]@{ Id = [string]@($m.Package.Applications.Application)[0].Id } }',
+        15_000,
+      )
+      const found = text((result[0] as Record<string, unknown> | undefined)?.Id)
+      if (found && APPLICATION_ID.test(found)) applicationId = found
+    } catch {
+      // identifiant par défaut ci-dessous
+    }
+  }
+  return `${family}!${applicationId ?? 'Game'}`
 }
 
 /** Lance le jeu par son identifiant d'application (même méthode que le menu Démarrer). */

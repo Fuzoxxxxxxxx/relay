@@ -16,7 +16,7 @@ interface WelcomePageProps {
   onContinue: () => void
 }
 
-const supportedPlatforms: PlatformId[] = ['steam', 'epic', 'riot', 'xbox', 'rockstar', 'local']
+const supportedPlatforms: PlatformId[] = ['steam', 'epic', 'riot', 'xbox', 'rockstar', 'gog', 'ea', 'ubisoft', 'battlenet', 'local']
 
 const highlights = [
   { icon: Library, title: 'Une seule bibliothèque', text: 'Vos jeux de toutes les plateformes, au même endroit, avec leurs vraies images.' },

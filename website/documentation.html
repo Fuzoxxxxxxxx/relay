@@ -54,7 +54,7 @@
         <div class="doc-content prose">
           <section class="doc-section" id="demarrage">
             <h2>Démarrage</h2>
-            <p>Relay est une bibliothèque de jeux pour Windows 10 et 11. Il rassemble les jeux installés depuis Steam, Epic Games et Riot Games, ainsi que vos jeux locaux, dans une seule interface.</p>
+            <p>Relay est une bibliothèque de jeux pour Windows 10 et 11. Il rassemble les jeux installés depuis Steam, Epic Games, Riot Games, Xbox, Rockstar Games, GOG, l’EA app, Ubisoft Connect et Battle.net, ainsi que vos jeux locaux, dans une seule interface.</p>
             <ol>
               <li><strong>Installez Relay</strong> depuis la <a href="./#telechargement">page de téléchargement</a>.</li>
               <li><strong>Lancez-le</strong> : l’installation se fait en un clic, sans droits administrateur. Si Windows affiche un avertissement SmartScreen, cliquez sur « Informations complémentaires » puis « Exécuter quand même » : l’application n’est pas encore signée.</li>
@@ -74,13 +74,19 @@
                   <tr><td><strong>Steam</strong></td><td>Jeux installés détectés automatiquement. L’import de vos jeux possédés est facultatif et demande votre propre clé API Steam.</td><td>Via Steam</td></tr>
                   <tr><td><strong>Epic Games</strong></td><td>Jeux installés reconnus grâce aux manifestes du launcher.</td><td>Via le protocole officiel d’Epic</td></tr>
                   <tr><td><strong>Riot Games</strong></td><td>League of Legends, VALORANT et 2XKO.</td><td>Via le client Riot</td></tr>
+                  <tr><td><strong>Xbox</strong></td><td>Jeux Xbox, Game Pass et Microsoft Store installés sur le PC, y compris ceux placés dans <code>WindowsApps</code>.</td><td>Via Windows (application installée)</td></tr>
+                  <tr><td><strong>Rockstar Games</strong></td><td>Jeux inscrits par le Rockstar Games Launcher (GTA, Red Dead Redemption…).</td><td>Programme de lancement du jeu</td></tr>
+                  <tr><td><strong>GOG Galaxy</strong></td><td>Jeux GOG installés avec Galaxy ou avec un installeur hors ligne. Les extensions (DLC) ne sont pas listées.</td><td>Programme du jeu</td></tr>
+                  <tr><td><strong>EA app</strong></td><td>Jeux de l’EA app (ex-Origin) inscrits dans le registre Windows.</td><td>Programme du jeu</td></tr>
+                  <tr><td><strong>Ubisoft Connect</strong></td><td>Jeux installés via Ubisoft Connect. Le nom est celui du dossier d’installation.</td><td>Via Ubisoft Connect</td></tr>
+                  <tr><td><strong>Battle.net</strong></td><td>Jeux Blizzard installés avec Battle.net (World of Warcraft, Diablo, Overwatch…).</td><td>Programme du jeu</td></tr>
                   <tr><td><strong>Jeux locaux</strong></td><td>Ajout manuel d’un fichier <code>.exe</code>.</td><td>Directement</td></tr>
                 </tbody>
               </table>
             </div>
             <h3>Ajouter un jeu local</h3>
             <p>Glissez le fichier <code>.exe</code> d’un jeu dans la fenêtre de Relay, ou utilisez le bouton « Ajouter » du menu de gauche. Relay cherche le jeu par son nom exact pour récupérer ses images. Si la correspondance n’est pas la bonne, corrigez-la depuis la fiche du jeu.</p>
-            <div class="callout warn"><b>!</b><p><strong>Autres plateformes.</strong> Xbox, Ubisoft Connect, EA app, GOG Galaxy et Battle.net ne sont pas encore pris en charge. Vous pouvez en attendant ajouter leurs jeux comme jeux locaux.</p></div>
+            <div class="callout"><b>i</b><p><strong>Un jeu n’apparaît pas ?</strong> Relay lit les jeux <em>installés</em> d’après les informations que chaque launcher laisse sur le PC. Si un jeu est absent après une synchronisation, vérifiez qu’il est bien installé (et non en téléchargement), puis ajoutez-le comme jeu local depuis son fichier <code>.exe</code>. Un jeu déjà détecté par Steam ou Epic Games n’est pas ajouté une seconde fois.</p></div>
           </section>
 
           <section class="doc-section" id="bibliotheque">
@@ -91,7 +97,7 @@
             <h3>Filtrer</h3>
             <ul>
               <li><strong>Par état</strong> : tous les jeux, installés, non installés, favoris, récemment joués, masqués.</li>
-              <li><strong>Par plateforme</strong> : Steam, Epic Games, Riot Games ou jeux locaux.</li>
+              <li><strong>Par plateforme</strong> : Steam, Epic Games, Riot Games, Xbox, Rockstar, GOG, EA app, Ubisoft Connect, Battle.net ou jeux locaux.</li>
             </ul>
             <h3>Trier et ajuster</h3>
             <p>Triez par dernière utilisation, nombre de lancements, nom ou date d’ajout, et réglez la taille des jaquettes avec le curseur.</p>

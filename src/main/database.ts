@@ -284,7 +284,7 @@ export async function removePlatformGames(platform: PlatformId, appIds: string[]
 }
 
 export async function syncPlatformGames(
-  platform: Extract<PlatformId, 'steam' | 'epic' | 'riot' | 'xbox' | 'rockstar' | 'local'>,
+  platform: Extract<PlatformId, 'steam' | 'epic' | 'riot' | 'xbox' | 'rockstar' | 'gog' | 'ea' | 'ubisoft' | 'battlenet' | 'local'>,
   input: PlatformSyncInput,
 ): Promise<{ added: number; updated: number }> {
   const db = await getDatabase()

@@ -21,6 +21,22 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.3.0',
+    date: '2026-11-30',
+    title: 'GOG, EA app, Ubisoft Connect et Battle.net',
+    summary: 'Relay importe maintenant les jeux installés de quatre launchers de plus.',
+    added: [
+      'Détection des jeux GOG (GOG Galaxy ou installeur hors ligne).',
+      'Détection des jeux de l’EA app (ex-Origin).',
+      'Détection des jeux Ubisoft Connect, lancés directement via le launcher.',
+      'Détection des jeux Blizzard installés avec Battle.net.',
+      'Un jeu déjà détecté par Steam ou Epic dans le même dossier n’est plus ajouté en double.',
+    ],
+    fixed: [
+      'Les jeux du Microsoft Store installés dans WindowsApps (comme Hello Neighbor) sont désormais détectés dans la section Xbox et se lancent correctement.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-11-29',
     title: 'Xbox, Rockstar Games et suivi des jeux en cours',

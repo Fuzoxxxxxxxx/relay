@@ -14,7 +14,7 @@ export type PlatformId =
 
 export type ArtworkKind = 'cover' | 'hero' | 'icon'
 export type CustomArtworkKind = 'cover' | 'hero'
-export type ArtworkPlatform = 'steam' | 'epic' | 'riot' | 'xbox' | 'rockstar' | 'local'
+export type ArtworkPlatform = 'steam' | 'epic' | 'riot' | 'xbox' | 'rockstar' | 'gog' | 'ea' | 'ubisoft' | 'battlenet' | 'local'
 export type LibraryFilter = 'all' | 'recent' | 'installed' | 'not-installed' | 'favorites' | 'hidden'
 export type ViewMode = 'grid' | 'list'
 export type SortMode = 'lastPlayed' | 'title' | 'added' | 'playCount' | 'playTime'

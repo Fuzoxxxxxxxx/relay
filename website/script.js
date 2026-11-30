@@ -438,8 +438,12 @@ document.addEventListener('error', async (event) => {
     steam: { label: 'Steam', logo: './assets/platforms/steam.svg' },
     epic: { label: 'Epic Games', logo: './assets/platforms/epicgames.svg' },
     riot: { label: 'Riot Games', logo: './assets/platforms/riotgames.svg' },
-    rockstar: { label: 'Rockstar', logo: './assets/platforms/rockstar.svg' },
     xbox: { label: 'Xbox', logo: './assets/platforms/xbox.svg' },
+    rockstar: { label: 'Rockstar', logo: './assets/platforms/rockstar.svg' },
+    gog: { label: 'GOG Galaxy', logo: './assets/platforms/gogdotcom.svg' },
+    ea: { label: 'EA app', logo: './assets/platforms/ea.svg' },
+    ubisoft: { label: 'Ubisoft Connect', logo: './assets/platforms/ubisoft.svg' },
+    battlenet: { label: 'Battle.net', logo: './assets/platforms/battlenet.svg' },
     local: { label: 'Jeux locaux', logo: './assets/platforms/local.svg' },
   }
   const games = [
@@ -464,6 +468,10 @@ document.addEventListener('error', async (event) => {
     { id: 'forza', platform: 'xbox', installed: true, favorite: false, played: 'il y a 8 jours', rank: 7.2, launches: 14, dev: 'Playground Games', year: '2021' },
     { id: 'rdr2', platform: 'rockstar', installed: true, favorite: false, played: 'il y a 5 semaines', rank: 9.5, launches: 9, dev: 'Rockstar Games', year: '2018' },
     { id: 'halo', platform: 'xbox', installed: false, favorite: false, played: null, rank: 0, launches: 0, dev: '343 Industries', year: '2021' },
+    { id: 'apex', platform: 'ea', installed: true, favorite: false, played: 'il y a 9 jours', rank: 6.8, launches: 27, dev: 'Respawn Entertainment', year: '2019' },
+    { id: 'r6', platform: 'ubisoft', installed: true, favorite: false, played: 'il y a 2 semaines', rank: 7.8, launches: 52, dev: 'Ubisoft Montréal', year: '2015' },
+    { id: 'witcher3', platform: 'gog', installed: true, favorite: false, played: 'il y a 3 semaines', rank: 8.2, launches: 12, dev: 'CD PROJEKT RED', year: '2015' },
+    { id: 'overwatch', platform: 'battlenet', installed: true, favorite: false, played: 'il y a 1 mois', rank: 8.6, launches: 19, dev: 'Blizzard Entertainment', year: '2016' },
   )
   for (const game of games) game.title = CAT[game.id].title
   const featured = games[0]

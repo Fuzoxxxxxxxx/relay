@@ -36,18 +36,18 @@ export const platforms: PlatformEntry[] = [
   { id: 'riot', label: 'Riot Games', supported: true },
   { id: 'xbox', label: 'Xbox', supported: true },
   { id: 'rockstar', label: 'Rockstar Games', supported: true },
+  { id: 'gog', label: 'GOG Galaxy', supported: true },
+  { id: 'ea', label: 'EA app', supported: true },
+  { id: 'ubisoft', label: 'Ubisoft Connect', supported: true },
+  { id: 'battlenet', label: 'Battle.net', supported: true },
   { id: 'local', label: 'Jeux locaux', supported: true },
-  { id: 'ubisoft', label: 'Ubisoft Connect', supported: false },
-  { id: 'ea', label: 'EA app', supported: false },
-  { id: 'gog', label: 'GOG Galaxy', supported: false },
-  { id: 'battlenet', label: 'Battle.net', supported: false },
 ]
 
 export function platformLabel(id: PlatformId): string {
   return platforms.find((platform) => platform.id === id)?.label ?? id
 }
 
-const artworkPlatforms: readonly PlatformId[] = ['steam', 'epic', 'riot', 'xbox', 'rockstar', 'local']
+const artworkPlatforms: readonly PlatformId[] = ['steam', 'epic', 'riot', 'xbox', 'rockstar', 'gog', 'ea', 'ubisoft', 'battlenet', 'local']
 
 export function toArtworkPlatform(platform: PlatformId): ArtworkPlatform | null {
   return artworkPlatforms.includes(platform) ? (platform as ArtworkPlatform) : null

@@ -229,7 +229,7 @@ export class GameArtworkService {
   private validate(platform: ArtworkPlatform, appId: string, title: string, kind: ArtworkKind): void {
     if (platform === 'steam' && !/^\d+$/.test(appId)) throw new Error('Identifiant Steam invalide.')
     if (platform === 'epic' && !/^[A-Za-z0-9._-]{1,128}$/.test(appId)) throw new Error('Identifiant Epic invalide.')
-    if ((platform === 'xbox' || platform === 'rockstar') && !/^[A-Za-z0-9._-]{1,128}$/.test(appId)) throw new Error('Identifiant de jeu invalide.')
+    if ((['xbox', 'rockstar', 'gog', 'ea', 'ubisoft', 'battlenet'] as ArtworkPlatform[]).includes(platform) && !/^[A-Za-z0-9._-]{1,128}$/.test(appId)) throw new Error('Identifiant de jeu invalide.')
     if (platform === 'riot' && !['league_of_legends', 'valorant', 'pft'].includes(appId)) throw new Error('Identifiant Riot invalide.')
     if (platform === 'local' && !/^[a-f0-9]{64}$/.test(appId)) throw new Error('Identifiant de jeu local invalide.')
     if (!title.trim() || title.length > 200) throw new Error('Titre de jeu invalide.')
