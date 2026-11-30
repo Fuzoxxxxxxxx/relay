@@ -223,6 +223,8 @@ const CAT = {
   silksong: { title: 'Hollow Knight: Silksong', steam: 1030300, hue: 350 },
   clair: { title: 'Clair Obscur: Expedition 33', steam: 1903340, hue: 45 },
   splitfiction: { title: 'Split Fiction', steam: 2001120, hue: 170 },
+  forza: { title: 'Forza Horizon 5', steam: 1551360, hue: 25 },
+  halo: { title: 'Halo Infinite', steam: 1240440, hue: 150 },
   /* Jeux hors Steam : images résolues comme dans l'application (visuel Riot officiel, egdata pour Epic). */
   valorant: { title: 'VALORANT', cover: 'VALORANT', hue: 350, egdata: 'VALORANT' },
   lol: { title: 'League of Legends', cover: 'LEAGUE|OF|LEGENDS', hue: 215, riot: 'https://cmsassets.rgpub.io/sanity/images/dsfx7636/news/565197caf987af4e4da307df6e2b235a28714736-837x469.jpg?accountingTag=LoL&w=1200&h=630&fm=jpg&fit=crop&crop=center' },
@@ -436,6 +438,8 @@ document.addEventListener('error', async (event) => {
     steam: { label: 'Steam', logo: './assets/platforms/steam.svg' },
     epic: { label: 'Epic Games', logo: './assets/platforms/epicgames.svg' },
     riot: { label: 'Riot Games', logo: './assets/platforms/riotgames.svg' },
+    rockstar: { label: 'Rockstar', logo: './assets/platforms/rockstar.svg' },
+    xbox: { label: 'Xbox', logo: './assets/platforms/xbox.svg' },
     local: { label: 'Jeux locaux', logo: './assets/platforms/local.svg' },
   }
   const games = [
@@ -456,6 +460,10 @@ document.addEventListener('error', async (event) => {
     { id: 'fortnite', platform: 'epic', installed: true, favorite: false, played: 'il y a 3 jours', rank: 3.5, launches: 40, dev: 'Epic Games', year: '2017' },
     { id: 'rocketleague', platform: 'epic', installed: true, favorite: false, played: 'il y a 3 semaines', rank: 7.5, launches: 66, dev: 'Psyonix', year: '2015' },
     { id: '2xko', platform: 'riot', installed: true, favorite: false, played: 'il y a 2 mois', rank: 12, launches: 3, dev: 'Riot Games', year: '2025' },
+    { id: 'gta5', platform: 'rockstar', installed: true, favorite: false, played: 'il y a 6 jours', rank: 6.5, launches: 38, dev: 'Rockstar North', year: '2013' },
+    { id: 'forza', platform: 'xbox', installed: true, favorite: false, played: 'il y a 8 jours', rank: 7.2, launches: 14, dev: 'Playground Games', year: '2021' },
+    { id: 'rdr2', platform: 'rockstar', installed: true, favorite: false, played: 'il y a 5 semaines', rank: 9.5, launches: 9, dev: 'Rockstar Games', year: '2018' },
+    { id: 'halo', platform: 'xbox', installed: false, favorite: false, played: null, rank: 0, launches: 0, dev: '343 Industries', year: '2021' },
   )
   for (const game of games) game.title = CAT[game.id].title
   const featured = games[0]
@@ -579,7 +587,7 @@ document.addEventListener('error', async (event) => {
     win.setAttribute('aria-label', figure.dataset.label || 'Capture de l’application Relay')
     win.innerHTML = `<header class="titlebar" aria-hidden="true">
         <div class="titlebar-brand"><img src="./assets/relay-mark.svg" alt="" width="26" height="26" /></div>
-        <div class="titlebar-search">${ic('search', 15)}<span style="flex:1;font-size:13px">Rechercher un jeu, un genre, une plateforme…</span><kbd>Ctrl K</kbd></div>
+        <div class="titlebar-search">${ic('search', 15)}<span class="search-text">Rechercher un jeu, un genre, une plateforme…</span><kbd>Ctrl K</kbd></div>
         <div class="titlebar-drag"></div>
         <div class="window-controls"><span>${ic('minus', 15)}</span><span>${ic('square', 12)}</span><span>${ic('x', 16)}</span></div>
       </header>
@@ -589,6 +597,24 @@ document.addEventListener('error', async (event) => {
       </div>
       ${shot.toast ? `<div class="toast" aria-hidden="true">${ic('check', 16)}<span>${shot.toast}</span></div>` : ''}`
     figure.prepend(win)
+  }
+
+  /* Les fenêtres sont dessinées à la taille réelle de l'appli (1280 px) puis réduites pour tenir dans la page :
+     même mise en page que l'application, quelle que soit la largeur de l'écran. */
+  const DESIGN_WIDTH = 1280
+  const fit = (figure) => {
+    const width = figure.getBoundingClientRect().width
+    if (width) figure.style.setProperty('--s', (width / DESIGN_WIDTH).toFixed(4))
+  }
+  for (const figure of figures) {
+    figure.style.setProperty('--dw', `${DESIGN_WIDTH}px`)
+    fit(figure)
+  }
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver((entries) => entries.forEach((entry) => fit(entry.target)))
+    figures.forEach((figure) => observer.observe(figure))
+  } else {
+    window.addEventListener('resize', () => figures.forEach(fit))
   }
 })()
 
