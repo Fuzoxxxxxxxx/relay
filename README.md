@@ -71,6 +71,7 @@ Les jeux locaux recherchent d’abord leur illustration sur IGDB à partir du no
 | `npm run typecheck` | Vérifier TypeScript (renderer et Electron) |
 | `npm run lint` | Lancer Oxlint |
 | `npm test` | Lancer les tests unitaires (lecteurs de manifestes et de registre, illustrations, exécutables locaux, suivi des processus, changelog) |
+| `npm run release -- <version>` | Publier une version : vérifie le changelog, lance typecheck, lint et tests, met à jour `package.json` et `package-lock.json`, crée le commit et le tag `vX.Y.Z` (`patch`, `minor` et `major` sont acceptés ; `--push` pousse le tout, `--dry-run` simule) |
 | `npm run build` | Vérifier les types et construire l’interface + processus Electron |
 | `npm run dist:win` | Produire l’installateur Windows NSIS dans `release/` |
 | `npm run dist:portable` | Produire l’application Windows portable dans `release/` |
@@ -98,3 +99,13 @@ Le bouton de téléchargement récupère la dernière release publique et son in
 Les tests automatisés couvrent les lecteurs de manifestes et de registre, les illustrations, les exécutables locaux, le suivi des processus et le changelog. Le build de production vérifie TypeScript et Vite. Les installations NSIS sont destinées à l’auto-mise à jour; la version portable est distribuée séparément et ne reçoit pas les mises à jour automatiques intégrées. Un lancement de jeu dépend de Steam, du compte local et du jeu concerné : Relay ne peut pas confirmer que la fenêtre du jeu s’est effectivement ouverte; l’historique est enregistré après acceptation de l’URI de lancement par le système pour les jeux installés.
 
 La synchronisation est répétable et met à jour les jeux Steam connus sans les supprimer quand Steam ou une source est indisponible. Les jeux ne sont jamais inventés ou regroupés simplement parce que leurs noms se ressemblent.
+
+## Licence
+
+Relay est un logiciel **propriétaire** : © 2026 Fuzoxx, tous droits réservés (voir [LICENSE](LICENSE)). Sauf autorisation écrite de son auteur, il est interdit de copier, modifier, redistribuer ou vendre tout ou partie de Relay (code, nom, logo, graphismes). Une autorisation s’obtient en ouvrant un ticket sur le dépôt. Les versions publiées officiellement peuvent être installées et utilisées pour un usage personnel et non commercial.
+
+Les composants libres inclus (React, Electron, sql.js, Lucide, electron-updater…) restent soumis à leurs propres licences : `npm run licenses` génère `src/shared/licenses.ts` (liste affichée dans **Paramètres › À propos**) et `THIRD_PARTY_LICENSES.txt` (textes complets, livrés avec l’installateur). Cette commande est lancée automatiquement par `dist:win`, `dist:portable` et `release:win`.
+
+## Marques
+
+Steam, Epic Games, Xbox, Microsoft, Rockstar Games, GOG, EA, Ubisoft, Battle.net, Blizzard et Riot Games sont des marques de leurs propriétaires respectifs. Les noms, jaquettes et visuels des jeux appartiennent à leurs éditeurs. Relay n’est affilié à aucune de ces sociétés et n’est ni approuvé ni parrainé par elles.

@@ -1,0 +1,65 @@
+LICENCE PROPRIÉTAIRE DE RELAY
+Copyright © 2026 Fuzoxx. Tous droits réservés.
+
+Relay (le « Logiciel ») comprend son code source, ses exécutables, son interface,
+ses graphismes, son logo, son nom, sa documentation et son site web. Il est la propriété
+exclusive de Fuzoxx (le « Titulaire »).
+
+1. DROITS RÉSERVÉS
+
+Sauf autorisation écrite préalable du Titulaire, personne n'a le droit de :
+  a) copier, reproduire ou dupliquer tout ou partie du Logiciel ;
+  b) modifier, adapter, traduire ou créer une œuvre dérivée du Logiciel ;
+  c) distribuer, publier, redistribuer, prêter, louer, vendre ou sous-licencier le Logiciel,
+     sous forme de code source ou de programme, modifié ou non ;
+  d) utiliser le code, le nom « Relay », le logo ou les éléments graphiques du Logiciel
+     dans un autre projet ou produit ;
+  e) décompiler, désassembler ou chercher à reconstituer le code source du Logiciel,
+     sauf dans la mesure où la loi applicable l'autorise expressément malgré cette clause ;
+  f) retirer ou modifier les mentions de propriété, de licence ou de marque.
+
+2. PERSONNES AUTORISÉES
+
+Le Titulaire peut seul autoriser une personne à effectuer l'un des actes ci-dessus.
+Toute autorisation doit être donnée par écrit (message, ticket ou courriel du Titulaire),
+nommer la personne autorisée et préciser ce qui est permis. Elle est personnelle, limitée à ce
+qu'elle indique et révocable. Sans autorisation écrite, tout acte ci-dessus est interdit.
+Pour en demander une : https://github.com/Fuzoxxxxxxxx/relay/issues
+
+3. UTILISATION DU LOGICIEL PUBLIÉ
+
+Pour que Relay reste utilisable, le Titulaire accorde à toute personne le droit
+personnel, non exclusif, non transférable et révocable d'installer et d'utiliser, sur ses
+propres appareils et pour un usage non commercial, les versions de Relay que le Titulaire
+publie officiellement (par exemple sur la page « Releases » du dépôt GitHub de Relay).
+Ce droit d'usage ne confère aucun des droits énumérés à l'article 1.
+
+4. COMPOSANTS TIERS
+
+Relay inclut des logiciels libres (notamment React, Electron, sql.js, Lucide et
+electron-updater) qui restent soumis à leurs propres licences, indiquées dans le fichier
+THIRD_PARTY_LICENSES.txt livré avec le Logiciel et dans « Paramètres › À propos ».
+La présente licence ne modifie pas les droits que ces licences vous accordent sur ces composants.
+
+5. MARQUES ET CONTENUS DE TIERS
+
+Steam, Epic Games, Xbox, Microsoft, Rockstar Games, GOG, EA, Ubisoft, Battle.net, Blizzard,
+Riot Games, et les noms, jaquettes et visuels des jeux, sont des marques ou des contenus
+appartenant à leurs propriétaires respectifs. Relay n'est affilié à aucun d'entre eux,
+n'est ni approuvé ni parrainé par eux, et ne revendique aucun droit sur ces éléments.
+
+6. ABSENCE DE GARANTIE
+
+LE LOGICIEL EST FOURNI « EN L'ÉTAT », SANS GARANTIE D'AUCUNE SORTE, EXPRESSE OU IMPLICITE,
+NOTAMMENT DE QUALITÉ, D'ADÉQUATION À UN USAGE PARTICULIER OU D'ABSENCE DE DÉFAUT. DANS LA
+LIMITE PERMISE PAR LA LOI, LE TITULAIRE NE PEUT ÊTRE TENU RESPONSABLE DES DOMMAGES RÉSULTANT
+DE L'UTILISATION OU DE L'IMPOSSIBILITÉ D'UTILISER LE LOGICIEL.
+
+7. DURÉE ET RÉSILIATION
+
+Le droit d'usage de l'article 3 prend fin automatiquement en cas de non-respect de la présente
+licence. Le Titulaire peut le retirer pour les versions futures. Les articles 1, 2, 4, 5 et 6
+restent applicables après la fin du droit d'usage.
+
+Ce document est un texte informatif rédigé pour un projet personnel : il ne remplace pas
+l'avis d'un juriste. Il est régi par le droit français.

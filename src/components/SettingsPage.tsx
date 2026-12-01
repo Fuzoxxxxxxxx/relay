@@ -26,6 +26,7 @@ import type { AccentColor, AfterLaunch, AppSettings, Density, ExternalLinkId, Mo
 import { UpdatePanel } from './UpdatePanel'
 import { BrandMark } from './BrandMark'
 import { useUpdateState } from '../lib/useUpdateState'
+import { thirdPartyLicenses } from '../shared/licenses'
 
 interface SettingsPageProps {
   settings: AppSettings
@@ -121,6 +122,7 @@ export function SettingsPage({ settings, onSettingsChange, onUpdateSetting, onTo
   const [exporting, setExporting] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [showLicenses, setShowLicenses] = useState(false)
 
   useEffect(() => {
     setSteamId(settings.steamId)
@@ -648,7 +650,22 @@ export function SettingsPage({ settings, onSettingsChange, onUpdateSetting, onTo
                     )}
                   </div>
                 ))}
-                <p className="panel-note">Les noms, jaquettes et visuels des jeux appartiennent à leurs éditeurs et aux plateformes d’origine. Relay n’est affilié à aucun de ces services.</p>
+                <p className="panel-note">Les noms, jaquettes et visuels des jeux appartiennent à leurs éditeurs et aux plateformes d’origine. Steam, Epic Games, Xbox, GOG, EA, Ubisoft, Battle.net, Rockstar et Riot sont des marques de leurs propriétaires respectifs : Relay n’est affilié à aucun de ces services, ni approuvé par eux.</p>
+              </section>
+
+              <section className="panel">
+                <div className="panel-head"><span className="panel-icon"><ShieldCheck size={18} /></span><div><h2>Licence et logiciels libres</h2><p>Propriété de Relay et composants tiers</p></div></div>
+                <p className="panel-note">Relay est un logiciel propriétaire, © 2026 Fuzoxx. Tous droits réservés : sauf autorisation écrite de son auteur, il est interdit de le copier, le modifier, le redistribuer ou le vendre. Vous pouvez l’installer et l’utiliser pour un usage personnel et non commercial. Le texte complet est dans le fichier LICENSE.txt installé avec Relay.</p>
+                <div className="setting">
+                  <div><strong>Logiciels libres inclus</strong><small>Relay s’appuie sur {thirdPartyLicenses.length} composants libres (React, Electron, sql.js…), soumis à leurs propres licences. Leur texte complet est dans THIRD_PARTY_LICENSES.txt.</small></div>
+                  <button className="btn" aria-expanded={showLicenses} onClick={() => setShowLicenses((value) => !value)}>{showLicenses ? 'Masquer la liste' : 'Afficher la liste'}</button>
+                </div>
+                {showLicenses && thirdPartyLicenses.map(({ name, version, license }) => (
+                  <div className="setting" key={name}>
+                    <div><strong>{name}</strong><small>Licence {license}</small></div>
+                    {version && <code>{version}</code>}
+                  </div>
+                ))}
               </section>
 
               <section className="panel">

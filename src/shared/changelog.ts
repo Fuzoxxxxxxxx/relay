@@ -21,6 +21,19 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.3.2',
+    date: '2026-12-01',
+    title: 'Licence et logiciels libres',
+    summary: 'Relay précise sa licence et les logiciels libres qu’il utilise.',
+    added: [
+      'Nouvelle section « Licence et logiciels libres » dans Paramètres › À propos : droit d’auteur de Relay et liste des composants libres inclus.',
+    ],
+    improved: [
+      'Mention des marques des plateformes (Steam, Epic Games, Xbox, GOG, EA, Ubisoft, Battle.net, Rockstar, Riot) dans À propos.',
+      'Le texte de la licence (LICENSE.txt) et celui des licences des composants libres (THIRD_PARTY_LICENSES.txt) sont installés avec Relay.',
+    ],
+  },
+  {
     version: '0.3.1',
     date: '2026-12-01',
     title: 'Doublons entre plateformes',

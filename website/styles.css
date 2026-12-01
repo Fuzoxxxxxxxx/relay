@@ -536,3 +536,6 @@ button { font: inherit; color: inherit; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
   .js-reveal [data-reveal] { opacity: 1; transform: none; }
 }
+
+/* Mention de droits et de marques (pied de page de l'accueil) */
+.footer-legal { margin: 0; padding: 0 0 28px; max-width: 880px; color: var(--text-3); font-size: 13px; line-height: 1.6; }
