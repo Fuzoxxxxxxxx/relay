@@ -21,6 +21,22 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.3.1',
+    date: '2026-12-01',
+    title: 'Doublons entre plateformes',
+    summary: 'Relay repère les jeux que vous possédez sur plusieurs plateformes.',
+    added: [
+      'Filtre « Doublons » dans la bibliothèque et encadré « Aussi dans votre bibliothèque » sur la fiche d’un jeu possédé sur plusieurs plateformes. Rien n’est fusionné : masquez la version que vous ne voulez pas voir.',
+    ],
+    improved: [
+      'Logo Battle.net officiel.',
+      'Les textes de l’application citent toutes les plateformes prises en charge, et l’accueil affiche leur état de détection.',
+    ],
+    fixed: [
+      'La barre de progression de la synchronisation affiche le bon total dès le début.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-11-30',
     title: 'GOG, EA app, Ubisoft Connect et Battle.net',

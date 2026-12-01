@@ -38,6 +38,7 @@ import { UpdateDetails } from './components/UpdateDetails'
 import { WelcomePage } from './components/WelcomePage'
 import { WhatsNewPage } from './components/WhatsNewPage'
 import { clearArtworkCache, invalidateArtwork } from './lib/artworkCache'
+import { buildDuplicateIndex } from './lib/duplicates'
 import { formatRelative, plural } from './lib/format'
 import { isLaunchable, platformLabel, platformLogos, platforms, toArtworkPlatform } from './lib/platforms'
 import { entriesBetween, hasHighlight } from './shared/changelog'
@@ -117,6 +118,8 @@ export default function App() {
   const [view, setView] = useState<AppView>('home')
   const [filter, setFilter] = useState<LibraryFilter>('all')
   const [platform, setPlatform] = useState<PlatformId | null>(null)
+  /** Ne montre que les jeux possédés sur plusieurs plateformes. */
+  const [onlyDuplicates, setOnlyDuplicates] = useState(false)
   const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [visibleCount, setVisibleCount] = useState(pageStep)
@@ -265,6 +268,8 @@ export default function App() {
   const gameMap = useMemo(() => new Map(games.map((game) => [game.id, game])), [games])
   const selectedGame = selectedId ? gameMap.get(selectedId) ?? null : null
   const runningStarts = useMemo(() => new Map(running.map((item) => [item.gameId, item.startedAt])), [running])
+  /** Jeux au nom identique sur plusieurs plateformes (rien n'est fusionné : simple repérage). */
+  const duplicateIndex = useMemo(() => buildDuplicateIndex(games), [games])
 
   const counts = useMemo<Record<LibraryFilter, number>>(() => {
     const visible = games.filter((game) => !game.hidden)
@@ -288,9 +293,10 @@ export default function App() {
 
   const visibleGames = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('fr')
-    const sortMode: SortMode = filter === 'recent' ? 'lastPlayed' : settings.sortMode
+    const sortMode: SortMode = filter === 'recent' ? 'lastPlayed' : onlyDuplicates ? 'title' : settings.sortMode
     const filtered = games.filter((game) => {
       if (filter === 'hidden' ? !game.hidden : game.hidden) return false
+      if (onlyDuplicates && !duplicateIndex.has(game.id)) return false
       if (platform && game.platform !== platform) return false
       if (filter === 'favorites' && !game.favorite) return false
       if (filter === 'recent' && !game.lastPlayedAt) return false
@@ -310,7 +316,7 @@ export default function App() {
       if (sortMode === 'playTime') return second.playTimeSeconds - first.playTimeSeconds || second.launchCount - first.launchCount || byTitle
       return (second.lastPlayedAt ?? '').localeCompare(first.lastPlayedAt ?? '') || byTitle
     })
-  }, [filter, games, platform, search, settings.sortMode])
+  }, [duplicateIndex, filter, games, onlyDuplicates, platform, search, settings.sortMode])
 
   const currentGames = visibleGames.slice(0, visibleCount)
 
@@ -427,7 +433,7 @@ export default function App() {
     setSyncing(true)
     setError('')
     setSyncSummary(null)
-    setSyncProgress({ stage: 'Préparation de la synchronisation', completed: 0, total: 7 })
+    setSyncProgress({ stage: 'Préparation de la synchronisation', completed: 0, total: 11 })
     try {
       const result = await window.relay.library.sync()
       await reloadLibrary()
@@ -688,6 +694,7 @@ export default function App() {
   function goLibrary(next: LibraryFilter): void {
     setSelectedId(null)
     setPlatform(null)
+    setOnlyDuplicates(false)
     setFilter(next)
     setView('library')
     setVisibleCount(pageStep)
@@ -798,6 +805,8 @@ export default function App() {
                 version={versionOf(selectedGame)}
                 launching={launchingId === selectedGame.id}
                 runningSince={runningStarts.get(selectedGame.id) ?? null}
+                duplicates={duplicateIndex.get(selectedGame.id) ?? []}
+                onOpenGame={setSelectedId}
                 busy={busy}
                 onBack={() => setSelectedId(null)}
                 onLaunch={() => void launch(selectedGame)}
@@ -829,7 +838,7 @@ export default function App() {
                     <div className="welcome-copy">
                       <span className="eyebrow">Bienvenue sur Relay</span>
                       <h1>Tous vos jeux, au même endroit.</h1>
-                      <p>Importez les jeux installés depuis Steam, Epic Games, Riot Games, Xbox et Rockstar Games, ou ajoutez n’importe quel programme .exe. Chaque jeu reçoit sa vraie description et ses bonnes images, sans rien deviner.</p>
+                      <p>Importez les jeux installés depuis Steam, Epic Games, Riot Games, Xbox, Rockstar Games, GOG, l’EA app, Ubisoft Connect et Battle.net, ou ajoutez n’importe quel programme .exe. Chaque jeu reçoit sa vraie description et ses bonnes images, sans rien deviner.</p>
                       <div className="welcome-actions">
                         <button className="btn btn-primary btn-lg" disabled={syncing} onClick={() => void syncLibrary()}>
                           {syncing ? <LoaderCircle size={17} className="spin" /> : <RefreshCw size={16} />}Détecter mes jeux
@@ -839,7 +848,7 @@ export default function App() {
                       <p className="welcome-note"><ShieldCheck size={14} />Lecture locale uniquement · aucun mot de passe requis</p>
                     </div>
                     <div className="welcome-status">
-                      {(['steam', 'epic', 'riot', 'xbox', 'rockstar'] as const).map((id) => {
+                      {(['steam', 'epic', 'riot', 'xbox', 'rockstar', 'gog', 'ea', 'ubisoft', 'battlenet'] as const).map((id) => {
                         const status = statusOf(id)
                         return (
                           <div key={id}>
@@ -913,6 +922,11 @@ export default function App() {
                         {filterTitles[id]}<span>{counts[id]}</span>
                       </button>
                     ))}
+                    {(duplicateIndex.size > 0 || onlyDuplicates) && (
+                      <button className={`pill${onlyDuplicates ? ' is-on' : ''}`} aria-pressed={onlyDuplicates} title="Jeux possédés sur plusieurs plateformes" onClick={() => { setOnlyDuplicates((value) => !value); setVisibleCount(pageStep) }}>
+                        Doublons<span>{duplicateIndex.size}</span>
+                      </button>
+                    )}
                   </div>
                   <div className="pills" role="group" aria-label="Filtrer par plateforme">
                     <button className={`pill${platform === null ? ' is-on' : ''}`} aria-pressed={platform === null} onClick={() => choosePlatform(null)}>Toutes</button>

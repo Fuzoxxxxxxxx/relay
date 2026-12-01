@@ -464,3 +464,9 @@
 .card-col-playtime { font-variant-numeric: tabular-nums; }
 .chip-running { display: inline-flex; align-items: center; gap: 7px; border-color: rgba(63, 216, 150, 0.5); color: var(--green); }
 .btn.is-running:disabled { opacity: 1; border: 1px solid rgba(63, 216, 150, 0.45); background: rgba(63, 216, 150, 0.14); color: var(--green); box-shadow: none; cursor: default; }
+
+/* Autres versions d'un même jeu (doublons entre plateformes) */
+.duplicate-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.duplicate-list .btn { width: 100%; justify-content: flex-start; gap: 10px; }
+.duplicate-list img { width: 16px; height: 16px; flex: none; }
+.duplicate-list small { margin-left: auto; opacity: 0.7; }

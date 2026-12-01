@@ -1,0 +1,46 @@
+name: CI
+
+# Vérifie le code à chaque push sur main et à chaque pull request : types, lint et tests.
+# La publication d'une version reste gérée par release.yml.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'website/**'
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - 'website/**'
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+# Un nouveau push annule la vérification en cours de la même branche.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Relay est une application Windows : chemins, registre et PowerShell y sont testés dans leur environnement réel.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: TypeScript (interface et Electron)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests
+        run: npm test

@@ -17,9 +17,17 @@ Relay est un launcher desktop Windows pour regrouper une bibliothèque de jeux l
 - **Sécurité** : fenêtre avec `contextIsolation`, `sandbox` et `nodeIntegration: false`; API preload limitée; validation IPC; identifiants Steam et Twitch/IGDB chiffrés par `safeStorage` et jamais transmis à React.
 - **Gestion des jeux** : fiche détaillée (tiroir latéral) et menu contextuel (clic droit) pour lancer, mettre en favori, **renommer** (le nom d’origine reste récupérable), **masquer** (filtre « Masqués »), ouvrir le dossier d’installation, désinstaller via Steam (la confirmation est affichée par Steam) ou retirer un jeu local. Compteur de lancements et tri « Plus lancés ». Ajout de jeux locaux par glisser-déposer de un ou plusieurs `.exe` n’importe où dans la fenêtre, ou via **Ajouter un jeu**. Raccourcis : `Ctrl+K` (recherche), `Échap` (fermer la fiche).
 - **Images et descriptions** : chaque jeu est d'abord *identifié* (jamais deviné) : identifiant Steam officiel pour Steam ; namespace du manifeste local + **egdata** pour Epic ; sinon nom identique via IGDB, egdata ou Steam. Les images viennent ensuite, dans l'ordre, du visuel officiel (Steam/Epic/Riot), d'egdata, de **SteamGridDB** (clé optionnelle) puis d'**IGDB**. La description (en français pour Steam) vient de Steam, d'egdata ou d'IGDB. Si rien n'est sûr, aucune image n'est inventée : la fiche du jeu permet de **corriger la correspondance** (recherche IGDB/Steam avec miniatures), de choisir sa propre jaquette/bannière (JPEG/PNG/WebP, 8 Mo max, prioritaires) ou d'ouvrir la page SteamDB. SteamDB n'ayant pas d'API publique, Relay utilise les mêmes données que lui (Steam Store et CDN Steam). Les anciennes images en cache (parfois erronées) sont supprimées au premier lancement.
-- **Autres plateformes** : Xbox, Ubisoft Connect, EA app, GOG Galaxy et Battle.net restent visibles comme points d’extension; leur détection, leur import et leur lancement ne sont pas encore implémentés.
+- **Xbox / Game Pass / Microsoft Store** : détection via Windows (`Get-AppxPackage`) des jeux installés dans `XboxGames`, de ceux qui ont un `MicrosoftGame.Config` et des jeux du Microsoft Store placés dans `WindowsApps` (reconnus à l’API Xbox Live de leur manifeste). Les applications système sont exclues. Le lancement passe par l’identifiant d’application Windows.
+- **Rockstar Games** : lecture du registre du Rockstar Games Launcher (GTA, Red Dead Redemption…), contrôle du dossier et lancement du programme du jeu (`PlayGTAV.exe`, `PlayRDR2.exe`…).
+- **GOG Galaxy** : lecture de `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games` (Galaxy ou installeur hors ligne). Les extensions (DLC) sont ignorées. Lancement du programme du jeu.
+- **EA app** : lecture des clés `EA Games` / `Electronic Arts` du registre (valeur `Install Dir`). Lancement du programme du jeu, trouvé dans son dossier.
+- **Ubisoft Connect** : lecture de `Ubisoft\Launcher\Installs` dans le registre. Le registre ne fournit pas le nom : Relay utilise celui du dossier d’installation (modifiable avec **Renommer**). Lancement via `uplay://launch/<id>/0`.
+- **Battle.net** : jeux Blizzard inscrits dans « Désinstaller un programme » (éditeur Blizzard Entertainment). Le client et son agent sont exclus. Lancement du programme du jeu.
+- **Doublons entre launchers** : un jeu déjà détecté dans le même dossier par Steam, Epic ou un launcher précédent n’est pas ajouté une seconde fois. Un jeu au nom identique possédé sur plusieurs plateformes (installations distinctes) est repéré : filtre **Doublons** dans la bibliothèque et encadré **Aussi dans votre bibliothèque** sur la fiche. Rien n’est fusionné ni supprimé ; masquer une version la sort du doublon.
+- **Temps de jeu** : Relay détecte l’exécution réelle d’un jeu (suivi des processus dans son dossier d’installation) et cumule le temps passé, utilisé pour le tri « Temps de jeu » et la rangée « Les plus joués » de l’accueil.
+- **Mises à jour et nouveautés** : mise à jour automatique des installations NSIS, page de bienvenue au premier lancement et page des nouveautés après chaque mise à jour.
 
-La déduplication assistée entre boutiques, la détection de l’exécution réelle d’un jeu et l’importation des bibliothèques Epic possédées mais non installées ne sont pas disponibles. Aucun jeu d’exemple n’est ajouté à la bibliothèque.
+La détection des jeux GOG, EA, Ubisoft et Battle.net repose sur le registre Windows : un jeu absent du registre n’est pas détecté (il peut être ajouté comme jeu local). Ces launchers peuvent aussi refuser le lancement direct d’un jeu. La déduplication se limite aux noms strictement identiques (casse, accents et ponctuation ignorés) : « Jeu » et « Jeu — Edition collector » ne sont pas rapprochés, et Relay ne regroupe jamais sur une simple ressemblance. L’importation des bibliothèques possédées mais non installées (hors Steam) n’est pas disponible. Aucun jeu d’exemple n’est ajouté à la bibliothèque.
 
 ## Prérequis
 
@@ -62,7 +70,7 @@ Les jeux locaux recherchent d’abord leur illustration sur IGDB à partir du no
 | `npm run dev` | Démarrer l’application desktop en développement |
 | `npm run typecheck` | Vérifier TypeScript (renderer et Electron) |
 | `npm run lint` | Lancer Oxlint |
-| `npm test` | Lancer les tests unitaires des lecteurs de manifestes, illustrations et exécutables locaux |
+| `npm test` | Lancer les tests unitaires (lecteurs de manifestes et de registre, illustrations, exécutables locaux, suivi des processus, changelog) |
 | `npm run build` | Vérifier les types et construire l’interface + processus Electron |
 | `npm run dist:win` | Produire l’installateur Windows NSIS dans `release/` |
 | `npm run dist:portable` | Produire l’application Windows portable dans `release/` |
@@ -76,16 +84,17 @@ Le bouton de téléchargement récupère la dernière release publique et son in
 
 ## Architecture
 
-- `src/main/` — fenêtre sécurisée, IPC, persistance SQLite et service de cache des illustrations.
+- `src/main/` — fenêtre sécurisée, IPC, persistance SQLite, service d’illustrations et de métadonnées, suivi des processus (temps de jeu) et mises à jour.
 - `src/preload/` — surface IPC explicitement exposée au renderer.
-- `src/renderer/` — interface React et styles.
-- `src/platforms/steam/`, `src/platforms/epic/`, `src/platforms/riot/` et `src/platforms/igdb/` — lecture locale des manifestes ou appels API des intégrations.
+- `src/components/`, `src/lib/`, `src/App.tsx` — interface React et styles.
+- `src/platforms/steam/`, `epic/`, `riot/`, `xbox/`, `rockstar/`, `gog/`, `ea/`, `ubisoft/`, `battlenet/` — lecture locale des manifestes ou du registre par launcher. `src/platforms/installs.ts` regroupe la logique commune (vérification des dossiers, recherche de l’exécutable, scan par registre).
+- `src/platforms/igdb/`, `egdata/`, `steamgriddb/` — sources d’images et de descriptions.
 - `src/platforms/local/` — validation des exécutables de jeux ajoutés manuellement.
 - `src/assets/platforms/` — logos SVG locaux intégrés à l’interface.
 - `src/shared/` — contrats de types partagés entre Electron et React.
 
 ## Limites et vérifications
 
-Les tests automatisés couvrent les lecteurs de manifestes, les illustrations et les exécutables locaux. Le build de production vérifie TypeScript et Vite. Les installations NSIS sont destinées à l’auto-mise à jour; la version portable est distribuée séparément et ne reçoit pas les mises à jour automatiques intégrées. Un lancement de jeu dépend de Steam, du compte local et du jeu concerné : Relay ne peut pas confirmer que la fenêtre du jeu s’est effectivement ouverte; l’historique est enregistré après acceptation de l’URI de lancement par le système pour les jeux installés.
+Les tests automatisés couvrent les lecteurs de manifestes et de registre, les illustrations, les exécutables locaux, le suivi des processus et le changelog. Le build de production vérifie TypeScript et Vite. Les installations NSIS sont destinées à l’auto-mise à jour; la version portable est distribuée séparément et ne reçoit pas les mises à jour automatiques intégrées. Un lancement de jeu dépend de Steam, du compte local et du jeu concerné : Relay ne peut pas confirmer que la fenêtre du jeu s’est effectivement ouverte; l’historique est enregistré après acceptation de l’URI de lancement par le système pour les jeux installés.
 
 La synchronisation est répétable et met à jour les jeux Steam connus sans les supprimer quand Steam ou une source est indisponible. Les jeux ne sont jamais inventés ou regroupés simplement parce que leurs noms se ressemblent.

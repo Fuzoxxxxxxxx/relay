@@ -429,7 +429,7 @@ export function SettingsPage({ settings, onSettingsChange, onUpdateSetting, onTo
               />
               <SwitchSetting
                 title="Logo de la plateforme sur les jaquettes"
-                description="Petit badge Steam, Epic Games, Riot ou jeux locaux en bas de chaque carte"
+                description="Petit badge de la plateforme (Steam, Epic Games, Xbox, GOG, EA, Ubisoft, Battle.net, Riot, Rockstar ou jeux locaux) en bas de chaque carte"
                 checked={settings.platformBadges}
                 onChange={(value) => update('platformBadges', value)}
               />
@@ -532,7 +532,7 @@ export function SettingsPage({ settings, onSettingsChange, onUpdateSetting, onTo
               </section>
 
               <section className="panel">
-                <div className="panel-head"><span className="panel-icon igdb"><KeyRound size={18} /></span><div><h2>IGDB</h2><p>Correspondance, description et images (jeux locaux, Epic, Riot…)</p></div></div>
+                <div className="panel-head"><span className="panel-icon igdb"><KeyRound size={18} /></span><div><h2>IGDB</h2><p>Correspondance, description et images (jeux locaux, Epic, Riot, Xbox, GOG…)</p></div></div>
                 <div className="notice"><ShieldCheck size={16} /><span>Le Client Secret est vérifié auprès de Twitch avant d’être chiffré localement.</span></div>
                 <label className="field"><span>Client ID Twitch</span><input value={igdbClientId} onChange={(event) => setIgdbClientId(event.target.value)} autoComplete="off" placeholder="Client ID de votre application Twitch" maxLength={128} /></label>
                 <label className="field"><span>Client Secret Twitch</span><input value={igdbSecret} onChange={(event) => setIgdbSecret(event.target.value)} type="password" autoComplete="new-password" placeholder={settings.hasIgdbCredentials ? 'Secret enregistré — saisir pour remplacer' : 'Client Secret de votre application Twitch'} maxLength={128} /></label>
@@ -555,7 +555,7 @@ export function SettingsPage({ settings, onSettingsChange, onUpdateSetting, onTo
                   </button>
                   {settings.hasSteamGridDbKey && <button className="btn" onClick={() => void clearSteamGridDb()}>Supprimer la clé</button>}
                 </div>
-                <p className="panel-note">Clé gratuite dans votre profil sur steamgriddb.com (Préférences → API). Elle sert de source d’images pour les jeux Steam, Riot et locaux (jamais pour les jeux Epic, qui n’utilisent qu’egdata).</p>
+                <p className="panel-note">Clé gratuite dans votre profil sur steamgriddb.com (Préférences → API). Elle sert de source d’images pour les jeux Steam et pour tous les jeux qui ne viennent pas d’Epic (jamais pour les jeux Epic, qui n’utilisent qu’egdata).</p>
               </section>
 
               <section className="panel">
@@ -573,7 +573,7 @@ export function SettingsPage({ settings, onSettingsChange, onUpdateSetting, onTo
 
               <section className="panel integrations">
                 <h2>Comment Relay trouve images et descriptions</h2>
-                <p>Chaque plateforme a ses propres sources. <strong>Steam</strong> : identifiant officiel (visuels de la bibliothèque Steam, description française du magasin), puis <strong>SteamGridDB</strong> et <strong>IGDB</strong> en complément. <strong>Epic</strong> : namespace identifié via <strong>egdata</strong> uniquement (images et description). <strong>Riot</strong> : visuel officiel, puis <strong>egdata</strong>, puis IGDB / SteamGridDB. <strong>Jeux locaux</strong> : IGDB, Steam et SteamGridDB par nom identique. Si rien n’est sûr, rien n’est deviné et vous pouvez choisir le bon jeu depuis sa fiche. Toutes les descriptions sont affichées en français (traduction DeepL si besoin).</p>
+                <p>Chaque plateforme a ses propres sources. <strong>Steam</strong> : identifiant officiel (visuels de la bibliothèque Steam, description française du magasin), puis <strong>SteamGridDB</strong> et <strong>IGDB</strong> en complément. <strong>Epic</strong> : namespace identifié via <strong>egdata</strong> uniquement (images et description). <strong>Riot</strong> : visuel officiel, puis <strong>egdata</strong>, puis IGDB / SteamGridDB. <strong>Jeux locaux et autres launchers</strong> (Xbox, Rockstar, GOG, EA, Ubisoft, Battle.net) : IGDB, Steam et SteamGridDB par nom identique. Si rien n’est sûr, rien n’est deviné et vous pouvez choisir le bon jeu depuis sa fiche. Toutes les descriptions sont affichées en français (traduction DeepL si besoin).</p>
               </section>
             </>
           )}
@@ -608,7 +608,7 @@ export function SettingsPage({ settings, onSettingsChange, onUpdateSetting, onTo
                     <h2>Relay</h2>
                     <span className="chip chip-soft">Version {updateState?.currentVersion ?? '…'}</span>
                   </div>
-                  <p>Votre bibliothèque de jeux Steam, Epic Games, Riot et locaux, réunie dans un seul launcher, avec ses images et ses descriptions en français.</p>
+                  <p>Votre bibliothèque de jeux Steam, Epic Games, Xbox, GOG, EA, Ubisoft, Battle.net, Rockstar, Riot et locaux, réunie dans un seul launcher, avec ses images et ses descriptions en français.</p>
                   <div className="about-actions">
                     <button className="btn btn-primary" onClick={() => void openLink('website')}><ExternalLink size={15} />Site de Relay</button>
                     <button className="btn" onClick={() => void openLink('github')}><ExternalLink size={15} />Projet GitHub</button>

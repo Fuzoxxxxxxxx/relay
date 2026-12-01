@@ -33,6 +33,9 @@ interface GamePageProps {
   launching: boolean
   /** Date ISO de début de la session en cours ; null quand le jeu n'est pas lancé. */
   runningSince: string | null
+  /** Autres versions du même jeu (nom identique) possédées sur d'autres plateformes. */
+  duplicates: GameRecord[]
+  onOpenGame: (gameId: string) => void
   busy: boolean
   onBack: () => void
   onLaunch: () => void
@@ -78,6 +81,8 @@ export function GamePage({
   version,
   launching,
   runningSince,
+  duplicates,
+  onOpenGame,
   busy,
   onBack,
   onLaunch,
@@ -283,6 +288,24 @@ export function GamePage({
             </dl>
           </section>
 
+          {duplicates.length > 0 && (
+            <section className="panel">
+              <h3>Aussi dans votre bibliothèque</h3>
+              <p className="panel-note">Ce jeu porte le même nom sur {duplicates.length > 1 ? 'd’autres plateformes' : 'une autre plateforme'}. Relay ne les fusionne pas : ouvrez l’autre version, ou masquez celle que vous ne voulez pas voir.</p>
+              <ul className="duplicate-list">
+                {duplicates.map((other) => (
+                  <li key={other.id}>
+                    <button className="btn" onClick={() => onOpenGame(other.id)}>
+                      <img src={platformLogos[other.platform]} alt="" />
+                      <span>{other.platformLabel}</span>
+                      <small>{other.installed ? (other.playTimeSeconds > 0 ? `Installé · ${formatPlayTime(other.playTimeSeconds)}` : 'Installé') : 'Non installé'}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {canEditArtwork && (
             <section className="panel">
               <h3>Correspondance et images</h3>
@@ -308,7 +331,7 @@ export function GamePage({
                 <button className="btn" disabled={disabled} onClick={onClearArtwork}><ImageOff size={15} />Retirer mes images</button>
                 {details?.match.steamAppId && <button className="btn" onClick={() => void openSteamDb()}><ExternalLink size={15} />SteamDB</button>}
               </div>
-              <p className="panel-note">Sources d’images selon la plateforme : Steam (Steam, SteamGridDB, IGDB), Epic (egdata), Riot (visuel officiel, egdata, IGDB). Vos images personnalisées (JPEG, PNG, WebP, 8 Mo max) restent prioritaires.</p>
+              <p className="panel-note">Sources d’images selon la plateforme : Steam (Steam, SteamGridDB, IGDB), Epic (egdata), Riot (visuel officiel, egdata, IGDB), autres launchers et jeux locaux (Steam, SteamGridDB et IGDB par nom identique). Vos images personnalisées (JPEG, PNG, WebP, 8 Mo max) restent prioritaires.</p>
             </section>
           )}
 
