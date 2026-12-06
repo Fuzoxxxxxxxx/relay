@@ -45,6 +45,15 @@ describe('EA app', () => {
       installPath: 'C:\\Program Files (x86)\\Origin Games\\Battlefield 4',
     }])
   })
+
+  it('ne garde qu’une fois un jeu vu dans le registre et sur le disque', () => {
+    const entries = [
+      { key: 'Battlefield 4', installFolder: 'C:\\Program Files (x86)\\Origin Games\\Battlefield 4' },
+      { key: 'Battlefield™ 4', installFolder: 'c:\\program files (x86)\\origin games\\battlefield 4\\' },
+      { key: 'FIFA 23', installFolder: 'D:\\EA Games\\FIFA 23' },
+    ]
+    expect(eaCandidates(entries).map((candidate) => candidate.title)).toEqual(['Battlefield 4', 'FIFA 23'])
+  })
 })
 
 describe('Ubisoft Connect', () => {

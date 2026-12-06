@@ -8,15 +8,28 @@ const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
 
 type Listener = (state: UpdateState) => void
 
+/** Première ligne technique de l'erreur (code, statut HTTP, message), courte, pour comprendre un échec sans ouvrir les journaux. */
+function technicalDetail(error: Error): string {
+  const code = (error as NodeJS.ErrnoException).code
+  const firstLine = error.message.split('\n')[0].replace(/\s+/g, ' ').trim()
+  const text = [code, firstLine].filter(Boolean).join(' — ')
+  return text.length > 200 ? `${text.slice(0, 200)}…` : text
+}
+
 function friendlyError(error: Error): string {
   const text = `${(error as NodeJS.ErrnoException).code ?? ''} ${error.message}`
+  const detail = technicalDetail(error)
+  const suffix = detail ? ` (${detail})` : ''
   if (/ENOTFOUND|ENETUNREACH|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ERR_INTERNET_DISCONNECTED|net::/i.test(text)) {
-    return 'Impossible de joindre le serveur de mises à jour. Vérifiez votre connexion.'
+    return `Impossible de joindre le serveur de mises à jour. Vérifiez votre connexion.${suffix}`
   }
   if (/404|Cannot find latest|No published versions/i.test(text)) {
-    return 'Aucune version publiée n’a été trouvée.'
+    return `Aucune version publiée n’a été trouvée.${suffix}`
   }
-  return 'La recherche de mise à jour a échoué.'
+  if (/403|429|rate limit/i.test(text)) {
+    return `GitHub refuse temporairement la requête (trop de demandes). Réessayez dans une heure.${suffix}`
+  }
+  return `La recherche de mise à jour a échoué.${suffix}`
 }
 
 /** Notes GitHub (Markdown/HTML ou liste par version) ramenées à du texte brut court pour l'interface. */

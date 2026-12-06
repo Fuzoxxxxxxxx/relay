@@ -1,7 +1,7 @@
 {
   "name": "relay",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Launcher desktop de bibliothèque de jeux multi-plateforme",
   "author": "Fuzoxx",
   "license": "UNLICENSED",

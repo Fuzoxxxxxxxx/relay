@@ -21,6 +21,15 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.3.3',
+    date: '2026-12-02',
+    title: 'Meilleure détection des jeux EA',
+    summary: 'Les jeux de l’EA app sont détectés même quand ils ne sont pas inscrits dans le registre Windows.',
+    fixed: [
+      'EA app : Relay recherche aussi les jeux sur le disque, quel que soit le nom du dossier de la bibliothèque (« EA », « Jeux\\EA »…), et plus seulement dans le registre Windows.',
+    ],
+  },
+  {
     version: '0.3.2',
     date: '2026-12-01',
     title: 'Licence et logiciels libres',
