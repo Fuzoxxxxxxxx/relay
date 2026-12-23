@@ -76,13 +76,13 @@ Les jeux locaux recherchent d’abord leur illustration sur IGDB à partir du no
 | `npm run build` | Vérifier les types et construire l’interface + processus Electron |
 | `npm run dist:win` | Produire l’installateur Windows NSIS dans `release/` |
 | `npm run dist:portable` | Produire l’application Windows portable dans `release/` |
-| `npm run release:win` | Construire et publier une GitHub Release Windows |
+| `npm run release:win` | Construire l’installateur Windows sans le téléverser |
 
 ## Site de téléchargement
 
 Le site statique se trouve dans `website/` et est destiné à être hébergé sur Vercel. Lors de l’import du dépôt dans Vercel, définissez `website` comme **Root Directory** et utilisez le preset **Other**; le site ne nécessite pas de commande de build. Les pushs sur `main` déclenchent ensuite automatiquement un déploiement.
 
-Le bouton de téléchargement récupère la dernière release publique et son installateur Windows depuis GitHub. Il reste indisponible jusqu’à la publication d’une première version NSIS. Pour publier une version, incrémentez `version` dans `package.json`, poussez un tag correspondant (par exemple `v0.1.1`) et le workflow `release.yml` construira et publiera l’installateur.
+Le bouton de téléchargement récupère la dernière release publique et son installateur Windows depuis GitHub. Il reste indisponible jusqu’à la publication d’une première version NSIS. Pour publier une version, incrémentez `version` dans `package.json`, poussez un tag correspondant (par exemple `v0.1.1`) et le workflow `release.yml` construira l’installateur puis téléversera ensemble l’installateur, son blockmap et les métadonnées de mise à jour. Pour réparer ou republier un tag existant, lancez manuellement ce workflow depuis Actions avec le tag souhaité.
 
 ## Architecture
 

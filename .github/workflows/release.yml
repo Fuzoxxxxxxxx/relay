@@ -6,12 +6,18 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag à publier ou à réparer (ex. v0.4.0)
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -19,6 +25,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
@@ -26,14 +34,14 @@ jobs:
           cache: npm
 
       - name: Vérifier que le tag correspond à la version
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
+        shell: pwsh
         run: |
-          VERSION="$(node -p "require('./package.json').version")"
-          if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
-            echo "Le tag ${GITHUB_REF_NAME} ne correspond pas à la version ${VERSION} de package.json."
-            exit 1
-          fi
+          $version = node -p "require('./package.json').version"
+          if ($env:RELEASE_TAG -ne "v$version") {
+            throw "Le tag $env:RELEASE_TAG ne correspond pas à la version $version de package.json."
+          }
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
       - run: npm ci
 
@@ -47,11 +55,42 @@ jobs:
 
       - run: npm test
 
-      - name: Construire et publier l'installateur
+      - name: Construire l'installateur
         run: npm run release:win
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signature de code (optionnelle) : sans ces secrets, l'installateur est publié non signé comme avant.
           # CSC_LINK = certificat .pfx encodé en base64 (ou URL), CSC_KEY_PASSWORD = son mot de passe.
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+
+      - name: Créer la release et téléverser les fichiers
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $version = node -p "require('./package.json').version"
+          $assets = @(
+            "release/Relay-Setup-$version.exe",
+            "release/Relay-Setup-$version.exe.blockmap",
+            "release/latest.yml"
+          )
+
+          foreach ($asset in $assets) {
+            if (-not (Test-Path $asset)) {
+              throw "Fichier de publication introuvable : $asset"
+            }
+          }
+
+          gh release view $env:RELEASE_TAG --json tagName *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:RELEASE_TAG --verify-tag --title "Relay $version" --generate-notes
+            if ($LASTEXITCODE -ne 0) {
+              throw "Impossible de créer la release $env:RELEASE_TAG."
+            }
+          }
+
+          gh release upload $env:RELEASE_TAG @assets --clobber
+          if ($LASTEXITCODE -ne 0) {
+            throw "Impossible de téléverser les fichiers pour $env:RELEASE_TAG."
+          }
