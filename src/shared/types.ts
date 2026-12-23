@@ -243,7 +243,7 @@ export interface RelayApi {
     sync: () => Promise<SyncResult>
     importLocalExecutables: (executablePaths?: string[]) => Promise<LocalImportResult>
     /** Taille du dossier d'installation en octets (null si inconnue). */
-    installSize: (gameId: string) => Promise<number | null>
+    installSize: (gameId: string, refresh?: boolean) => Promise<number | null>
     getDroppedFilePath: (file: File) => string | null
     removeLocalGame: (gameId: string) => Promise<boolean>
     onSyncProgress: (listener: (progress: SyncProgress) => void) => () => void

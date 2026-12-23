@@ -146,7 +146,7 @@ if (lock.packages?.['']) lock.packages[''].version = version
 writeJson(lockPath, lock)
 
 git('add', '-A')
-git('commit', '-m', tag)
+git('commit', '-m', tag, '-m', 'Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>')
 git('tag', '-a', tag, '-m', `Relay ${version}`)
 console.log(`\n✔ Commit « ${tag} » et tag ${tag} créés.`)
 

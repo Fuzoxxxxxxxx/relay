@@ -21,6 +21,24 @@ export interface ChangelogEntry {
 
 export const changelog: ChangelogEntry[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-23',
+    title: 'Vue Stockage et illustrations plus fiables',
+    summary: 'Consultez l’espace occupé par vos jeux installés et profitez de meilleures correspondances d’images.',
+    added: [
+      'Nouvelle vue Stockage : tailles des jeux installés, répartition par lecteur, classement des plus volumineux et accès aux dossiers. Les mesures sont locales; aucun fichier n’est supprimé.',
+    ],
+    improved: [
+      'egdata : recherche automatique et chargement des images et descriptions d’une offre sélectionnée via les nouveaux endpoints.',
+      'SteamGridDB : récupération plus tolérante aux formats d’image et aux domaines CDN utilisés par le service.',
+      'Les noms déduits des dossiers Epic séparent mieux les mots collés et les chiffres.',
+    ],
+    fixed: [
+      'Les anciennes correspondances egdata négatives ou incomplètes sont recalculées.',
+      'Les titres Epic composés comme « RocketLeague » correspondent à « Rocket League ».',
+    ],
+  },
+  {
     version: '0.3.3',
     date: '2026-12-02',
     title: 'Meilleure détection des jeux EA',

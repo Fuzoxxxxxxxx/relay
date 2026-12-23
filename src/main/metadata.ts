@@ -89,7 +89,7 @@ interface StoredEntry {
   resolved: ResolvedGame | null
 }
 
-const metadataRevision = 5
+const metadataRevision = 7
 const okTtlMs = 14 * 24 * 60 * 60 * 1000
 const noneTtlMs = 12 * 60 * 60 * 1000
 const degradedTtlMs = 10 * 60 * 1000

@@ -3,6 +3,7 @@
  * Sert aux jeux Epic (correspondance exacte par « sandbox »/namespace) et, par titre exact, aux autres jeux.
  */
 const baseUrl = 'https://api.egdata.app'
+const webBaseUrl = 'https://egdata.app'
 const cacheDurationMs = 6 * 60 * 60 * 1000
 
 export interface EgDataOffer {
@@ -82,6 +83,61 @@ export function egDataScreenshots(offer: EgDataOffer): string[] {
   return offer.images.filter((image) => /screenshot/i.test(image.type)).map((image) => image.url)
 }
 
+function decodeHtml(value: string): string {
+  return value
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#x27;/g, "'")
+    .replace(/&#x2F;/g, '/')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+}
+
+function firstMatch(html: string, pattern: RegExp): string | null {
+  const match = html.match(pattern)
+  return match?.[1] ? decodeHtml(match[1]) : null
+}
+
+/** Parse la page publique egdata quand l'ancienne API retourne HTTP 410. */
+export function parseEgDataWebPage(html: string, offerIdHint?: string): EgDataOffer | null {
+  const id = firstMatch(html, /\/offers\/([A-Za-z0-9_-]{8,64})/) ?? (offerIdHint && /^[A-Za-z0-9_-]{8,64}$/.test(offerIdHint) ? offerIdHint : null)
+  if (!id) return null
+  const namespace = firstMatch(html, /\/sandboxes\/([A-Za-z0-9._-]{1,128})/) ?? ''
+  const title = firstMatch(html, /<title>([^<]+)\s*\|\s*egdata\.app<\/title>/i)
+    ?? firstMatch(html, /<meta property="og:title" content="([^"]+)"/i)?.replace(/\s*\|\s*egdata\.app$/, '')
+  if (!title) return null
+
+  const offerType = /Base game/i.test(html) ? 'BASE_GAME'
+    : /Offer Type\s*<[^>]*>\s*(.+?)(?:<|$)/is.test(html) ? null
+      : null
+  const description = firstMatch(html, /<meta name="description" content="([^"]*)"/i)
+    ?? firstMatch(html, /<meta property="og:description" content="([^"]*)"/i)
+  const imageUrls = Array.from(html.matchAll(/<img[^>]+(?:src|href)="([^"]+)"/gi))
+    .map((match) => decodeHtml(match[1]))
+    .filter(isEpicImageUrl)
+  const preloads = Array.from(html.matchAll(/<link[^>]+(?:as="image"|rel="preload")[^>]+href="([^"]+)"/gi))
+    .map((match) => decodeHtml(match[1]))
+    .filter(isEpicImageUrl)
+  const ogImage = firstMatch(html, /<meta property="og:image" content="([^"]+)"/i)
+  const candidates = [...imageUrls, ...preloads, ...(ogImage && isEpicImageUrl(ogImage) ? [ogImage] : [])]
+  const uniqueImages = Array.from(new Set(candidates))
+  const images = uniqueImages.map((url, index) => ({
+    type: index === 0 ? 'DieselGameBox' : 'featuredMedia',
+    url,
+  }))
+  return {
+    id,
+    namespace,
+    title: title.trim(),
+    description,
+    offerType,
+    developer: null,
+    publisher: null,
+    releaseDate: null,
+    images,
+  }
+}
+
 function isTrustedVideoUrl(value: unknown): value is string {
   if (typeof value !== 'string') return false
   try {
@@ -126,6 +182,43 @@ export class EgDataClient {
   async search(query: string, limit = 8): Promise<EgDataOffer[]> {
     const cleaned = query.trim().slice(0, 120)
     if (!cleaned) return []
+    try {
+      const searchUrl = `${webBaseUrl}/search?title=${encodeURIComponent(cleaned)}`
+      const page = await fetch(searchUrl, {
+        headers: { Accept: 'text/html', 'User-Agent': 'Relay (bibliothèque de jeux locale)' },
+        signal: AbortSignal.timeout(8_000),
+      })
+      if (page.ok) {
+        const html = await page.text()
+        const key = html.match(/egw_[A-Za-z0-9_.-]+/)?.[0]
+        if (key) {
+          const response = await fetch(`${baseUrl}/v1/multisearch/offers?${new URLSearchParams({ query: cleaned, limit: '10' })}`, {
+            headers: {
+              Accept: 'application/json',
+              'X-API-Key': key,
+              Origin: webBaseUrl,
+              Referer: searchUrl,
+              'Sec-Fetch-Site': 'same-site',
+              'Sec-Fetch-Mode': 'cors',
+              'User-Agent': 'Relay (bibliothèque de jeux locale)',
+            },
+            signal: AbortSignal.timeout(8_000),
+          })
+          if (response.ok) {
+            const payload = asRecord(await response.json())
+            const elements = Array.isArray(payload?.data) ? payload.data : []
+            const offers = elements.flatMap((element) => {
+              const offer = parseEgDataOffer(element)
+              return offer ? [offer] : []
+            })
+            const bases = offers.filter((offer) => offer.offerType === 'BASE_GAME')
+            if (bases.length) return bases.slice(0, limit)
+          }
+        }
+      }
+    } catch {
+      // Repli vers l'ancien point d'accès ci-dessous.
+    }
     const offers = await this.list(`/autocomplete?query=${encodeURIComponent(cleaned)}&limit=10`)
     return offers.filter((offer) => offer.offerType === 'BASE_GAME').slice(0, limit)
   }
@@ -134,20 +227,42 @@ export class EgDataClient {
   async getById(id: string, titleHint: string): Promise<EgDataOffer | null> {
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return null
     try {
-      const response = await fetch(`${baseUrl}/offers/${encodeURIComponent(id)}`, {
-        headers: { Accept: 'application/json', 'User-Agent': 'Relay (bibliothèque de jeux locale)' },
+      const pageUrl = `${webBaseUrl}/offers/${encodeURIComponent(id)}`
+      const response = await fetch(pageUrl, {
+        headers: { Accept: 'text/html', 'User-Agent': 'Relay (bibliothèque de jeux locale)' },
         signal: AbortSignal.timeout(8_000),
       })
       if (response.ok) {
-        const offer = parseEgDataOffer(await response.json())
-        if (offer?.id === id) return offer
+        const html = await response.text()
+        const key = html.match(/egw_[A-Za-z0-9_.-]+/)?.[0]
+        if (key) {
+          const detailResponse = await fetch(`${baseUrl}/v1/offers/${encodeURIComponent(id)}`, {
+            headers: {
+              Accept: 'application/json',
+              'X-API-Key': key,
+              Origin: webBaseUrl,
+              Referer: pageUrl,
+              'Sec-Fetch-Site': 'same-site',
+              'Sec-Fetch-Mode': 'cors',
+              'User-Agent': 'Relay (bibliothèque de jeux locale)',
+            },
+            signal: AbortSignal.timeout(8_000),
+          })
+          if (detailResponse.ok) {
+            const payload = asRecord(await detailResponse.json())
+            const offer = parseEgDataOffer(payload?.data)
+            if (offer?.id === id) return offer
+          }
+        }
+        const pageOffer = parseEgDataWebPage(html, id)
+        if (pageOffer?.id === id) return pageOffer
       }
     } catch {
       // repli par recherche ci-dessous
     }
     const cleaned = titleHint.trim().slice(0, 120)
     if (!cleaned) return null
-    const offers = await this.list(`/autocomplete?query=${encodeURIComponent(cleaned)}&limit=10`)
+    const offers = await this.search(cleaned, 10)
     return offers.find((offer) => offer.id === id) ?? null
   }
 
@@ -158,6 +273,21 @@ export class EgDataClient {
   async media(offerId: string): Promise<EgDataMedia> {
     const empty: EgDataMedia = { images: [], videos: [] }
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(offerId)) return empty
+    try {
+      const response = await fetch(`${webBaseUrl}/offers/${encodeURIComponent(offerId)}`, {
+        headers: { Accept: 'text/html', 'User-Agent': 'Relay (bibliothèque de jeux locale)' },
+        signal: AbortSignal.timeout(8_000),
+      })
+      if (response.ok) {
+        const offer = parseEgDataWebPage(await response.text(), offerId)
+        if (offer) return {
+          images: offer.images.map((image) => image.url).slice(0, 12),
+          videos: [],
+        }
+      }
+    } catch {
+      // Repli vers l'ancien point d'accès ci-dessous.
+    }
     const response = await fetch(`${baseUrl}/offers/${encodeURIComponent(offerId)}/media`, {
       headers: { Accept: 'application/json', 'User-Agent': 'Relay (bibliothèque de jeux locale)' },
       signal: AbortSignal.timeout(8_000),
@@ -184,6 +314,18 @@ export class EgDataClient {
   /** Jeu de base d'un namespace Epic (CatalogNamespace du manifeste local) : correspondance exacte. */
   async findBySandbox(namespace: string, title: string, sameTitle: (first: string, second: string) => boolean): Promise<EgDataOffer | null> {
     if (!/^[A-Za-z0-9._-]{1,128}$/.test(namespace)) return null
+    try {
+      const response = await fetch(`${webBaseUrl}/sandboxes/${encodeURIComponent(namespace)}`, {
+        headers: { Accept: 'text/html', 'User-Agent': 'Relay (bibliothèque de jeux locale)' },
+        signal: AbortSignal.timeout(8_000),
+      })
+      if (response.ok) {
+        const offer = parseEgDataWebPage(await response.text())
+        if (offer && sameTitle(offer.title, title)) return offer
+      }
+    } catch {
+      // Repli vers l'ancien point d'accès ci-dessous.
+    }
     const offers = await this.list(`/sandboxes/${encodeURIComponent(namespace)}/offers?limit=20&offerType=BASE_GAME`)
     const bases = offers.filter((offer) => offer.offerType === null || offer.offerType === 'BASE_GAME')
     return bases.find((offer) => sameTitle(offer.title, title)) ?? (bases.length === 1 ? bases[0] : null)
@@ -193,7 +335,7 @@ export class EgDataClient {
   async findByTitle(title: string, sameTitle: (first: string, second: string) => boolean): Promise<EgDataOffer | null> {
     const cleaned = title.trim().slice(0, 120)
     if (!cleaned) return null
-    const offers = await this.list(`/autocomplete?query=${encodeURIComponent(cleaned)}&limit=10`)
-    return offers.find((offer) => offer.offerType === 'BASE_GAME' && sameTitle(offer.title, cleaned)) ?? null
+    const offers = await this.search(cleaned, 10)
+    return offers.find((offer) => sameTitle(offer.title, cleaned)) ?? null
   }
 }

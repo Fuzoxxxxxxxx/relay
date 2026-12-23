@@ -764,13 +764,14 @@ async function registerIpcHandlers(): Promise<void> {
     refreshProcessMonitor()
     return { games, created: games.filter((game) => !alreadyKnown.has(game.externalId)).length, errors }
   })
-  ipcMain.handle('library:install-size', async (event, gameId: unknown) => {
+  ipcMain.handle('library:install-size', async (event, gameId: unknown, refresh: unknown) => {
     trustedSender(event)
     const id = requireString(gameId, 'Identifiant du jeu')
+    if (refresh !== undefined && typeof refresh !== 'boolean') throw new Error('Option d’actualisation invalide.')
     const game = (await listGames()).find((item) => item.id === id)
     if (!game) throw new Error('Jeu introuvable dans la bibliothèque.')
     if (!game.installed || !game.installPath) return null
-    return installSizeService.size(game.installPath)
+    return installSizeService.size(game.installPath, refresh === true)
   })
   ipcMain.handle('library:remove-local-game', async (event, gameId: unknown) => {
     trustedSender(event)

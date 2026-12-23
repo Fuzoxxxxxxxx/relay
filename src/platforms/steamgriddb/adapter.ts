@@ -17,7 +17,11 @@ function isSteamGridDbImage(value: unknown): value is string {
   if (typeof value !== 'string') return false
   try {
     const url = new URL(value)
-    return url.protocol === 'https:' && (url.hostname === 'steamgriddb.com' || url.hostname.endsWith('.steamgriddb.com'))
+    return url.protocol === 'https:' && (
+      url.hostname === 'steamgriddb.com'
+      || url.hostname.endsWith('.steamgriddb.com')
+      || url.hostname.endsWith('.sgdb.co')
+    )
   } catch {
     return false
   }
@@ -102,20 +106,31 @@ export class SteamGridDbClient {
   async listImages(gameId: number, kind: SteamGridDbImageKind): Promise<string[]> {
     const key = await this.getKey()
     if (!key || !Number.isSafeInteger(gameId) || gameId < 1) return []
-    const query = kind === 'cover'
-      ? `/grids/game/${gameId}?dimensions=600x900,342x482&types=static&nsfw=false&humor=false`
-      : `/heroes/game/${gameId}?dimensions=1920x620&types=static&nsfw=false&humor=false`
-    const data = await this.request(key, query, true)
-    if (!Array.isArray(data)) return []
-    return data
-      .flatMap((item) => {
+    const queries = kind === 'cover'
+      ? [
+        `/grids/game/${gameId}?types=static&nsfw=false&humor=false`,
+        `/grids/game/${gameId}?dimensions=600x900,342x482&types=static&nsfw=false&humor=false`,
+      ]
+      : [
+        `/heroes/game/${gameId}?types=static&nsfw=false&humor=false`,
+        `/heroes/game/${gameId}?dimensions=1920x620,1920x1080&types=static&nsfw=false&humor=false`,
+      ]
+
+    const unique = new Map<string, number>()
+    for (const query of queries) {
+      const data = await this.request(key, query, true)
+      if (!Array.isArray(data)) continue
+      for (const item of data) {
         const image = asRecord(item)
-        return image && isSteamGridDbImage(image.url)
-          ? [{ url: image.url, score: typeof image.score === 'number' ? image.score : 0 }]
-          : []
-      })
-      .sort((first, second) => second.score - first.score)
+        if (!image || !isSteamGridDbImage(image.url)) continue
+        const url = image.url
+        const score = typeof image.score === 'number' ? image.score : 0
+        unique.set(url, Math.max(unique.get(url) ?? 0, score))
+      }
+    }
+    return Array.from(unique.entries())
+      .sort((first, second) => second[1] - first[1])
       .slice(0, 3)
-      .map((image) => image.url)
+      .map(([url]) => url)
   }
 }

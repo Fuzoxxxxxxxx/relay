@@ -17,9 +17,10 @@ export class InstallSizeService {
   private readonly running = new Map<string, Promise<number | null>>()
 
   /** Taille en octets, ou null si le dossier est introuvable, trop volumineux à parcourir ou refusé (ex. racine d'un disque). */
-  async size(folder: string): Promise<number | null> {
+  async size(folder: string, refresh = false): Promise<number | null> {
     const resolved = path.resolve(folder)
     if (path.parse(resolved).root === resolved) return null
+    if (refresh) this.cache.delete(resolved)
     const cached = this.cache.get(resolved)
     if (cached && Date.now() - cached.at < cacheDurationMs) return cached.bytes
     const existing = this.running.get(resolved)

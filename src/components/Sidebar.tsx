@@ -1,8 +1,8 @@
-import { Clock3, Heart, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, Settings } from 'lucide-react'
+import { Clock3, HardDrive, Heart, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, Settings } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { LibraryFilter } from '../shared/types'
 
-export type AppView = 'home' | 'library' | 'settings'
+export type AppView = 'home' | 'library' | 'storage' | 'settings'
 
 interface SidebarProps {
   view: AppView
@@ -10,6 +10,7 @@ interface SidebarProps {
   adding: boolean
   onHome: () => void
   onLibrary: (filter: LibraryFilter) => void
+  onStorage: () => void
   onAdd: () => void
   onSettings: () => void
 }
@@ -23,13 +24,14 @@ interface RailItem {
 }
 
 /** Rail de navigation : icônes avec libellé court, l'élément actif est marqué par une pastille. */
-export function Sidebar({ view, filter, adding, onHome, onLibrary, onAdd, onSettings }: SidebarProps) {
+export function Sidebar({ view, filter, adding, onHome, onLibrary, onStorage, onAdd, onSettings }: SidebarProps) {
   const inLibrary = view === 'library'
   const items: RailItem[] = [
     { id: 'home', label: 'Accueil', icon: LayoutDashboard, active: view === 'home', onClick: onHome },
     { id: 'library', label: 'Jeux', icon: LayoutGrid, active: inLibrary && filter !== 'favorites' && filter !== 'recent', onClick: () => onLibrary('all') },
     { id: 'favorites', label: 'Favoris', icon: Heart, active: inLibrary && filter === 'favorites', onClick: () => onLibrary('favorites') },
     { id: 'recent', label: 'Récents', icon: Clock3, active: inLibrary && filter === 'recent', onClick: () => onLibrary('recent') },
+    { id: 'storage', label: 'Stockage', icon: HardDrive, active: view === 'storage', onClick: onStorage },
   ]
   return (
     <nav className="rail" aria-label="Navigation principale">

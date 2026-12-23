@@ -32,6 +32,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { Shelf } from './components/Shelf'
 import { Sidebar } from './components/Sidebar'
 import type { AppView } from './components/Sidebar'
+import { StoragePage } from './components/StoragePage'
 import { Titlebar } from './components/Titlebar'
 import { UpdateBanner } from './components/UpdateBanner'
 import { UpdateDetails } from './components/UpdateDetails'
@@ -766,6 +767,7 @@ export default function App() {
           adding={importing}
           onHome={goHome}
           onLibrary={goLibrary}
+          onStorage={() => { setSelectedId(null); setView('storage') }}
           onAdd={() => void importLocalGames()}
           onSettings={() => { setSelectedId(null); setView('settings') }}
         />
@@ -830,6 +832,12 @@ export default function App() {
                 onToast={setToast}
                 onError={setError}
                 onArtworkReset={resetAllArtwork}
+              />
+            ) : view === 'storage' ? (
+              <StoragePage
+                games={games}
+                onOpenGame={setSelectedId}
+                onOpenFolder={(game) => void openFolder(game)}
               />
             ) : view === 'home' ? (
               <section className="page home">

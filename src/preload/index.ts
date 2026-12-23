@@ -7,7 +7,7 @@ const api: RelayApi = {
     recents: () => ipcRenderer.invoke('library:recents'),
     sync: () => ipcRenderer.invoke('library:sync'),
     importLocalExecutables: (executablePaths) => ipcRenderer.invoke('library:import-local-executables', executablePaths),
-    installSize: (gameId) => ipcRenderer.invoke('library:install-size', gameId),
+    installSize: (gameId, refresh) => ipcRenderer.invoke('library:install-size', gameId, refresh),
     getDroppedFilePath: (file) => {
       const filePath = webUtils.getPathForFile(file)
       return filePath.length > 0 ? filePath : null
