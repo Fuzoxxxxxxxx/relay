@@ -55,8 +55,19 @@ jobs:
 
       - run: npm test
 
-      - name: Construire l'installateur
-        run: npm run release:win
+      - name: Préparer les ressources de l'installateur
+        run: npm run installer:art
+
+      - name: Générer les licences et construire l'application
+        run: |
+          npm run licenses
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        shell: pwsh
+
+      - name: Construire l'installateur sans le publier depuis electron-builder
+        run: npx electron-builder --win nsis --publish never
         env:
           # Signature de code (optionnelle) : sans ces secrets, l'installateur est publié non signé comme avant.
           # CSC_LINK = certificat .pfx encodé en base64 (ou URL), CSC_KEY_PASSWORD = son mot de passe.
